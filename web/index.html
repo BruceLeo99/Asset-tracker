@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asset Tracker</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
+<body>
+<aside>
+<div class="brand"><i data-icon="layers"></i><span>Asset Tracker</span></div>
+<nav>
+<button data-page="Dashboard" data-icon="grid">Dashboard</button>
+<button data-page="Transactions" data-icon="arrows">Transactions</button>
+<button data-page="Accounts" data-icon="wallet">Accounts</button>
+<button data-page="Analytics" data-icon="savings">Analytics</button>
+<button data-page="Backups" data-icon="layers">Backups</button>
+</nav>
+<footer>
+<button id="theme" data-icon="moon">Dark mode</button>
+<button id="collapse" data-icon="panel">Collapse sidebar</button>
+</footer></aside>
+<main>
+<header><h1>Dashboard</h1><small id="mode"></small>
+<select id="period" aria-label="Period"><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="1">Today</option><option value="month">This month</option><option value="week">This week</option><option value="quarter">This quarter</option><option value="year">This year</option><option value="12m">Last 12 months</option><option value="">All time</option></select>
+<select id="currency" aria-label="Currency"><option>EUR</option><option>CNY</option><option>USD</option></select>
+<button id="newCurrency" title="Add currency" aria-label="Add currency" data-icon="plus" disabled></button>
+<button class="primary" id="quick" data-icon="plus" disabled>Add transaction</button></header>
+<div id="error" role="alert" hidden><span></span> <button id="retry">Retry</button></div>
+<div id="loading">Loading balances…</div>
+<div id="content" hidden>
+<div id="extra" hidden></div>
+<section id="metrics"></section>
+<div id="overview">
+<article id="trend"><div class="label">Total balance</div><strong id="total"></strong>
+<canvas aria-label="Daily closing balances" tabindex="0"></canvas><output></output></article>
+<article id="accounts"><div class="heading"><h2>Accounts</h2><button class="plain" id="create" data-icon="plus">Add account</button></div>
+<div id="list"></div><div id="deleted"></div></article>
+</div>
+<article id="transactions"><div class="heading"><h2>Recent transactions</h2><button class="plain" id="all">View all →</button></div>
+<div id="rows"></div></article>
+</div></main>
+<dialog><form autocomplete="off">
+<div class="heading"><h2></h2><button type="button" class="plain" id="cancel" aria-label="Close" data-icon="close"></button></div>
+<div id="fields"></div><p role="alert"></p><button class="primary" id="save">Save</button>
+</form></dialog>
+</body></html>

@@ -1,0 +1,74 @@
+{
+  "income": {
+    "Salary": [],
+    "Part-time employment": [],
+    "Freelancing": [],
+    "Research grants and scholarships": [],
+    "Business income": [],
+    "Rental income": [],
+    "Interest": [],
+    "Dividends": [],
+    "Gifts": [],
+    "Government benefits": [],
+    "Other": []
+  },
+  "expense": {
+    "Housing": [
+      "Rent",
+      "Electricity",
+      "Water",
+      "Gas",
+      "Internet",
+      "Maintenance"
+    ],
+    "Food and drinks": [
+      "Groceries",
+      "Restaurants",
+      "Coffee",
+      "Food delivery"
+    ],
+    "Transportation": [
+      "Public transportation",
+      "Train",
+      "Flight",
+      "Fuel",
+      "Parking",
+      "Vehicle maintenance"
+    ],
+    "Healthcare": [
+      "Health insurance",
+      "Medication",
+      "Medical appointments"
+    ],
+    "Entertainment": [
+      "Events",
+      "Nightlife",
+      "Hobbies",
+      "Sports",
+      "Subscriptions"
+    ],
+    "Shopping": [
+      "Clothing",
+      "Electronics",
+      "Household products"
+    ],
+    "Education": [
+      "Books",
+      "Courses",
+      "Tuition"
+    ],
+    "Travel": [
+      "Accommodation",
+      "Transportation",
+      "Tourist attractions"
+    ],
+    "Administration": [
+      "Residence permits",
+      "Government fees",
+      "Banking fees"
+    ],
+    "Taxes": [],
+    "Gifts": [],
+    "Other": []
+  }
+}

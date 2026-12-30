@@ -1,0 +1,262 @@
+# Asset Tracker · Phase 2
+
+Run in PowerShell on Windows with Python 3.12+ and bundled SQLite 3.37+ with serialize/deserialize support. No packages or internet required.
+
+| Purpose | Command | Open in a browser | Encrypted file |
+|---|---|---|---|
+| Personal | `python server.py` | http://127.0.0.1:8765/ | data/personal.sqlite |
+| Sample data | `python server.py --demo` | http://127.0.0.1:8766/ | data/demo.sqlite |
+
+Keep the terminal open. Stop with Ctrl+C. Both ledgers persist independently. Demo records are seeded once. Choose All time for older samples.
+
+## Using the ledger
+
+- Select a currency, or use **+** beside the selector to register a unique three-letter code with 0–4 decimal places. Confirm the scale before saving. Currency definitions are permanent. Add an account for each currency you use.
+- Enter income and spending as positive amounts. Adjustments use signed changes. A blank adjustment description becomes **Balance Adjustment**.
+- Under **Add transaction**, choose Transfer for same-currency accounts or Currency exchange for different currencies. Create both accounts first. Enter positive source and received amounts for exchange. The rate is calculated automatically.
+- **Edit** saves a revision. Removing or editing a movement affects both accounts. Earlier revisions remain in the audit history. Reload stale tabs before saving.
+- **Accounts** lets you delete a zero-balance account and reopen it later. History stays intact. A deleted name remains reserved within the currency. Reopen before editing its history.
+- **Analytics** groups spending by category and income by source. It compares each filtered period with the immediately preceding equal number of days. All time has no comparison. Monthly cash flow counts only the selected days in each active month. Transfers, exchanges and adjustments are excluded. The dashboard shows income and spending alongside balance history.
+
+## Backup and recovery
+
+Windows DPAPI protects the database and backup contents for the current Windows profile. Keep access to that profile and machine. These backups are not portable exports. There is no app password. Other processes running as you or clients accessing the running local server may read your data. Use a trusted desktop.
+
+On first launch, Phase 1 files are upgraded automatically after a verified encrypted migration backup. To upgrade without starting the app, use `python server.py --migrate-only` or add `--demo`. Stop older versions first. Never open these encrypted files in a raw SQLite editor.
+
+The first successful change of each local day saves the previous ledger. Use **Backups → Back up now** for a dated snapshot including today's changes. The Backups page covers every currency in the open ledger. Select **Restore** to replace the entire ledger after validation. A before-restore snapshot preserves the state you are leaving. Restore that snapshot to roll back. Backups accumulate under `data/backups/personal/` or `data/backups/demo/`. No automatic pruning or off-device copy is performed.
+
+If the live file is unreadable, stop the server. Preserve the damaged file separately, then copy a known good Phase 2 .atb snapshot into the matching live file path above and restart under the same Windows profile. Use the in-app restore for a migration snapshot. Older plaintext copies elsewhere are outside this migration.
+
+## Verification
+
+Run `python -B -m unittest discover -s tests -v` for 16 tests. Optional checks are `node --check web/app.js` and `python -B browser_check.py` with Windows Chrome in its standard Program Files path. The browser test runs on a disposable encrypted demo and profile. Phase 2 passed these checks. Full accessibility and responsive visual testing remain open.
+
+See [architecture and financial rules](docs/architecture.md), [base schema](schema.sql), [Phase 2 migration](migration.sql) and [milestones](docs/roadmap.md). The original requirements below cover the full product.
+
+# 1. Basic idea:
+
+Develop a personal finance and asset tracking web application that allows
+users to manage their income, expenses, savings, and overall financial situation in one place.
+
+The application should help users answer the following questions:
+
+- How much money do I currently have?
+- Where is my money distributed?
+- How much money am I earning and spending?
+- What am I spending my money on?
+- How much money am I saving?
+- How is my net worth developing over time?
+
+The application should prioritize simplicity, privacy, ease of use,
+customizability and informative data visualization.
+
+The application should also allow users to switch between currencies and each currencies should work _independently_.
+
+
+# 2. UI and layout
+
+## 2.1 UI
+
+- Web-based application accessible through a browser.
+    - Start with the PC only, we can expand the idea to mobile phone later.
+- Modern, minimalistic financial dashboard.
+    - Support both light mode and dark mode.
+- Collapsible navigation sidebar.
+- Interactive charts with hover information.
+- Customizable dashboard widgets.
+- Global date range selector.
+- Global display currency selector.
+- Quick-add button for recording transactions.
+    - Transactions can be one of the five types:
+        - Earning: any sources of income
+        - Spending
+        - Transfer between accounts: money that is transferred between each account (e.g.: from regular pocket money to saving)
+        - Currency exchange
+        - Balance adjustment
+    - Each transaction is marked with a different colour
+
+- For all applicable widgets, support the following time intervals.
+    - Today
+    - This week
+    - This month
+    - This quarter
+    - This year
+    - Last 7 days
+    - Last 30 days
+    - Last 12 months
+    - All time
+    - Custom date range
+
+## 2.2 Navigation sidebar
+
+- Dashboard (Home)
+- Transactions
+- Accounts (For different purpose of savings)
+- Income
+- Expenses
+- Analytics
+- Reports
+- Settings
+ 
+# 3. transaction managements
+
+## 3.1 Income
+Track income by source, frequency, account and time period.
+
+Default income categories:
+
+- Salary
+- Part-time employment
+- Freelancing
+- Research grants and scholarships
+- Business income
+- Rental income
+- Interest
+- Dividends
+- Gifts
+- Government benefits
+- Other
+
+Functions:
+
+- Create custom income categories.
+- Record recurring and one-time income.
+- Distinguish gross income from net income.
+- Track expected versus received income.
+- Analyze income growth over time.
+- Calculate average daily, weekly, monthly and yearly income.
+- Visualize income distribution by source.
+
+## 3.2 Expense
+Track expenses by category, account, merchant, location and time period.
+
+Default expense categories:
+
+- Housing
+    - Rent
+    - Electricity
+    - Water
+    - Gas
+    - Internet
+    - Maintenance
+
+- Food and drinks
+    - Groceries
+    - Restaurants
+    - Coffee
+    - Food delivery
+
+- Transportation
+    - Public transportation
+    - Train
+    - Flight
+    - Fuel
+    - Parking
+    - Vehicle maintenance
+
+- Healthcare
+    - Health insurance
+    - Medication
+    - Medical appointments
+
+- Entertainment
+    - Events
+    - Nightlife
+    - Hobbies
+    - Sports
+    - Subscriptions
+
+- Shopping
+    - Clothing
+    - Electronics
+    - Household products
+
+- Education
+    - Books
+    - Courses
+    - Tuition
+
+- Travel
+    - Accommodation
+    - Transportation
+    - Tourist attractions
+
+- Administration
+    - Residence permits
+    - Government fees
+    - Banking fees
+
+- Taxes
+- Gifts
+- Other
+
+Allow users to create, rename, merge and archive categories
+and subcategories.
+
+## 3.3 Transfer between accounts
+Allow users to transfer money between active account to saving account, or to an account with different currency, and vice versa. 
+
+An in-between transfer is considered a different category because the money is not spent to anywhere else. 
+
+The transfer between accounts is added manally by the user, and the amounts between two accounts shall be adjusted automatically. E.g.: if an user transfers 50 euros from _saving_ to _active_, then:
+- mark _saving_ as -50
+- mark _active_ as +50
+
+## 3.4 Currency exchange
+Allow users to manually type in information of currency exchange. 
+
+To make a currency exchange, users shall fill in and define the following information:
+- source: The source currency that the users exchange from (including from which account)
+- target: The target currency that the users exchange to (including to which account)
+- source amount: The amount of source currency that the users spent to change
+- target amount: The amount of target currency that the users received 
+
+Important to note thtat there is _no need_ to let users enter the exchange rate, because exchange rate is highly dynamic, the goal is to care the ultimate source and target amounts only. 
+
+The exchange rate shall be calculated by the amounts that users typed in.
+
+E.g.:
+Suppose a user converted 100 EUR to 750 CNY, from EUR saving account to CNY active account (assume the user is on a vacation and just withdrew 100 EUR), then, in the app. the user should fill in:
+- 100 EUR as source from EUR saving account
+- 750 CNY as target to CNY active account
+
+Then,
+- App deducts 100 EUR from EUR saving
+- App adds 100 CNY to CNY active
+- App calculates and records that the exchange rate was: 1 EUR = 7.5 CNY.
+
+
+
+## 3.4 Balance Adjustment
+Allow users to manually adjust the balance of any of their accounts.
+
+Adjust by manually typing in an amount, where positive stands for adding money, and negative stands for subsctracting money. 
+
+Users should have full control of each balance adjustment, any adjustment can be added or deleted, and the amount of money in each account shall be dynamically adjusted.
+
+## 3.5 Functions of each transaction
+
+- Add, edit and delete transactions.
+- Duplicate existing transactions.
+- Bulk edit transactions.
+- Search, sort and filter transactions.
+- Split one transaction into multiple categories.
+- Attach receipts.
+- Detect potential duplicate transactions.
+- Undo accidental changes.
+
+# 4. Technical requirements
+- The application should run locally and be accessible through a browser.
+- The application should work offline for all core features.
+- Store financial data locally in a persistent SQLite database.
+- No mandatory cloud services or external accounts.
+- External API integrations should be optional.
+- Use decimal arithmetic or integer minor units for monetary calculations.
+- Avoid floating-point arithmetic for financial records.
+- Separate frontend, backend, database and business logic.
+- Implement input validation and meaningful error messages.
+- Support database backup and restoration based on the dates.
+- Maintain an audit history of financial record modifications.
+- Provide realistic sample data for development and demonstration.
+- Keep sample data separate from actual user data.
