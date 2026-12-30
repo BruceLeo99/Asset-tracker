@@ -1,3 +1,6 @@
+import reports
+import planning
+import management
 from decimal import Decimal
 import json
 import re
@@ -50,7 +53,7 @@ def account_info(db, key):
 
 
 def add_entry(db, currency, account, kind, value, when, description="", category=None,
-              target=None, received=None, replaces=None):
+              target=None, received=None, replaces=None, parts=None, merchant="", location="", receipt=None, gross=None):
     source, code, scale = account_info(db, account)
     if code != currency:
         raise ValueError("Choose an account in this currency.")
@@ -78,12 +81,28 @@ def add_entry(db, currency, account, kind, value, when, description="", category
     key = db.execute("""INSERT INTO transactions(day,kind,description,category,replaces)
                         VALUES(?,?,?,?,?)""", (day(when), kind, label(description), category, replaces)).lastrowid
     db.executemany("INSERT INTO postings VALUES(?,?,?)", [(key, a, n) for a, n in legs])
+    gross_minor = planning.gross_amount(gross, kind, minor, scale)
+    db.execute("UPDATE transactions SET gross=? WHERE id=?", (gross_minor,key))
+    if replaces:
+        origin = db.execute("SELECT kind,plan,due FROM transactions WHERE id=?", (replaces,)).fetchone()
+        if origin["plan"]:
+            if kind!=origin["kind"]:
+                raise ValueError("Keep the scheduled transaction type or remove the payment.")
+            db.execute("UPDATE transactions SET plan=?,due=? WHERE id=?", (origin["plan"],origin["due"],key))
+    management.details(db, key, replaces, category, minor, scale, parts, merchant, location, receipt)
     audit(db, "transaction", key, "create", legs=legs, replaces=replaces)
+    return key
 
 
 def command(db, action, currency, **p):
     require_currency(db, currency)
-    if action == "currency":
+    if action in ("plan","settle","stop"):
+        planning.manage(db,currency,action,p)
+    elif action == "category":
+        management.category_change(db, **p)
+    elif action == "bulk":
+        management.bulk(db, currency, **p)
+    elif action == "currency":
         code = label(p["code"], 3).upper()
         digits = str(p["decimals"])
         if not re.fullmatch("[A-Z]{3}", code) or digits not in "01234" or len(digits) != 1:
@@ -105,6 +124,8 @@ def command(db, action, currency, **p):
         key = p["id"]
         balance = sum(r[0] for r in db.execute("""SELECT minor FROM postings JOIN transactions ON tx=id
             WHERE account=? AND NOT voided""", (key,)))
+        if action=="delete_account" and db.execute("SELECT 1 FROM plans WHERE account=? AND through IS NULL", (key,)).fetchone():
+            raise ValueError("End plans for this account before deleting it.")
         if balance:
             raise ValueError("Move or adjust the remaining balance to zero before deleting.")
         deleted = int(action == "delete_account")
@@ -143,7 +164,7 @@ def snapshot(db, currency, start="", end=""):
     directory = [dict(r) for r in db.execute("SELECT id,name,currency,deleted FROM accounts ORDER BY id")]
     balances = dict.fromkeys(accounts, 0)
     entries, history = [], {}
-    total = income = spending = 0
+    opening = total = income = spending = 0
     previous_income = previous_spending = 0
     previous = None
     if start:
@@ -151,7 +172,7 @@ def snapshot(db, currency, start="", end=""):
         days = (date.fromisoformat(end) - first).days + 1
         if first.toordinal() > days:
             previous = (first - timedelta(days=days)).isoformat()
-    for row in db.execute("""SELECT t.id,t.day,t.description,t.kind,t.category,p.account,p.minor,q.account AS other,q.minor AS counterpart,b.currency AS other_code
+    for row in db.execute("""SELECT t.id,t.day,CAST(t.gross AS TEXT) AS gross,t.plan,t.due,t.merchant,t.location,(SELECT name FROM receipts WHERE tx=t.id) AS receipt,t.description,t.kind,t.category,p.account,p.minor,q.account AS other,q.minor AS counterpart,b.currency AS other_code
         FROM transactions t JOIN postings p ON t.id=p.tx JOIN accounts a ON p.account=a.id
         LEFT JOIN postings q ON q.tx=t.id AND q.account<>p.account LEFT JOIN accounts b ON b.id=q.account
         WHERE NOT t.voided AND a.currency=? AND t.day<=? ORDER BY t.day,t.id""", (currency, end)):
@@ -159,6 +180,7 @@ def snapshot(db, currency, start="", end=""):
         balances[row["account"]] += value
         total += value
         if row["day"] < start:
+            opening = total
             history[start] = str(total)
             if previous and row["day"] >= previous:
                 if row["kind"] == "income":
@@ -182,14 +204,16 @@ def snapshot(db, currency, start="", end=""):
                 rate = there / here if value < 0 else here / there
                 entry["rate"] = f"{rate:.6f}" if rate >= Decimal("0.000001") else str(rate)
         entries.append(entry)
+    management.decorate(db, entries)
     history[end] = str(total)
     for key in accounts:
         accounts[key]["balance"] = str(balances[key])
-    return dict(currencies=currencies, directory=directory,
+    return dict(months=reports.monthly(entries,opening,total,start,end),start=start,end=end,
+                **planning.expectations(db,currency,start,end), averages=planning.averages(entries,start,end), currencies=currencies, directory=directory,
                 comparison=dict(start=previous, end=(first-timedelta(days=1)).isoformat(),
                                 income=str(previous_income), expense=str(previous_spending)) if previous else None,
                 accounts=[a for a in accounts.values() if not a["deleted"] or balances[a["id"]]], entries=entries[::-1], history=history,
-                categories=[dict(r) for r in db.execute("""SELECT c.id,c.kind,
+                categories=[dict(r) for r in db.execute("""SELECT c.id,c.kind,c.archived,c.parent,c.name AS title,
                 coalesce(p.name || ' / ', '') || c.name AS name
                 FROM categories c LEFT JOIN categories p ON c.parent=p.id ORDER BY c.id""")],
                 total=str(total), income=str(income), spending=str(spending), savings=str(income-spending))

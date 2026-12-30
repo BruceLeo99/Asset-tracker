@@ -15,10 +15,17 @@ def connect(path):
     return db
 
 
+VERSION = 4
+
+
 def initialize(db, demo=False):
     version = db.execute("PRAGMA user_version").fetchone()[0]
-    if version == 2:
+    if version == VERSION:
         return
+    if 2 <= version < VERSION:
+        with db:
+            db.executescript((ROOT / f"phase{version+1}.sql").read_text())
+        return initialize(db)
     if version == 1:
         db.execute("PRAGMA foreign_keys=OFF")
         try:
@@ -28,7 +35,7 @@ def initialize(db, demo=False):
                     raise ValueError("Invalid references during migration.")
         finally:
             db.execute("PRAGMA foreign_keys=ON")
-        return
+        return initialize(db)
     if version:
         raise RuntimeError("Unsupported database version")
     with db:

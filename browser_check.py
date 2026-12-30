@@ -11,7 +11,7 @@ class BrowserFixture(Handler):
     """Run the workflow only in the temporary test server."""
 
     def reply(self, body, status=200, mime="application/json"):
-        if mime == "text/javascript":
+        if self.path == "/app.js":
             body += b"""
 async function exercise(){
     while(!state) await new Promise(resolve=>setTimeout(resolve,20));
@@ -89,6 +89,70 @@ async function exercise(){
     $('[data-page="Dashboard"]').click();
     currency.value='EUR';
     await load();
+    $('[data-page="Transactions"]').click();
+    $('#filters input').value='corner';
+    $('#filters input').dispatchEvent(new Event('input',{bubbles:true}));
+    if(document.querySelectorAll('.pick').length!==1) throw Error('Search');
+    $('#rows [data-copy]').click();
+    $('#split').click();
+    const lines=document.querySelectorAll('.split');
+    lines[1].querySelector('select').selectedIndex=1;
+    lines[0].querySelector('input').value='1';
+    lines[1].querySelector('input').value='3.50';
+    await submit();
+    if(state.entries[0].parts.length!==2) throw Error('Split');
+    $('#undo').click();
+    await submit();
+    $('[data-page="Dashboard"]').click();
+    $('[data-page="Income"]').click();
+    $('[data-plan-action="new"]').click();
+    f.description.value='Part time';
+    f.net.value='50';
+    f.gross.value='70';
+    f.frequency.value='monthly';
+    await submit();
+    $('[data-plan-action="settle"]').click();
+    await submit();
+    if(state.total!=='1439380'||state.entries[0].gross!=='7000') throw Error('Plan confirmation');
+    $('#undo').click();
+    await submit();
+    $('[data-page="Expenses"]').click();
+    if(!$('#extra progress')) throw Error('Expenses');
+    $('[data-page="Dashboard"]').click();
+    $('[data-page="Categories"]').click();
+    $('[data-category-op="create"]').click();
+    f.namedItem('name').value='Royalties';
+    await submit();
+    if(!state.categories.some(c=>c.title==='Royalties')) throw Error('New category');
+    $('[data-page="Transactions"]').click();
+    $('.pick').click();
+    $('#bulk').click();
+    f.field.value='location';
+    f.value.value='Test location';
+    await submit();
+    if(state.entries[0].location!=='Test location') throw Error('Bulk edit');
+    $('#undo').click();
+    await submit();
+    $('[data-page="Settings"]').click();
+    $('[data-widget="income"]').click();
+    $('[data-page="Dashboard"]').click();
+    if(!$('#metrics article').hidden) throw Error('Widget preference');
+    $('[data-page="Settings"]').click();
+    $('#resetWidgets').click();
+    period.value='custom';
+    $('#fromDate').value=$('#toDate').value;
+    await load();
+    $('[data-page="Reports"]').click();
+    if(!$('#export')||document.querySelectorAll('.report tbody tr').length!==1) throw Error('Report range');
+    let exported;
+    const original=HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click=function(){exported=this.href};
+    $('#export').click();
+    HTMLAnchorElement.prototype.click=original;
+    if(!exported?.startsWith('blob:')) throw Error('CSV export');
+    period.value='30';
+    await load();
+    $('[data-page="Dashboard"]').click();
     document.title='Workflow passed';
 }
 exercise().catch(error=>document.title=error.message);
@@ -107,13 +171,13 @@ def check():
                 result = subprocess.run([
                     chrome, "--headless=new", "--disable-gpu", "--no-first-run",
                     "--disable-background-networking", f"--user-data-dir={root / 'profile'}",
-                    "--virtual-time-budget=8000", "--dump-dom",
+                    "--virtual-time-budget=20000", "--dump-dom",
                     f"http://127.0.0.1:{server.server_port}/"
                 ], capture_output=True, timeout=30, check=True)
                 html = result.stdout.decode("utf8", errors="replace")
                 if not all(s in html for s in ("Workflow passed", "14,343.80", "Corner Cafe")):
                     raise RuntimeError((html[:300], html[-500:], result.stderr[:300]))
-                print("Chrome rendered demo balance and recent transactions.")
+                print("Chrome workflow passed.")
             finally:
                 server.shutdown()
 

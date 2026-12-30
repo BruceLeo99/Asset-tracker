@@ -26,6 +26,7 @@ let state, page = 'Dashboard', request = 0;
 const iso = d => [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 function startDay(){
  const d = new Date();
+ if(period.value==='custom') return $('#fromDate').value;
  if(!period.value) return '';
  if(period.value==='week') d.setDate(d.getDate()-(d.getDay()+6)%7);
  else if(period.value==='quarter') d.setMonth(Math.floor(d.getMonth()/3)*3,1);
@@ -53,7 +54,10 @@ async function load(selected){
  $('#error').hidden = $('#content').hidden = $('#quick').disabled = $('#newCurrency').disabled = true;
  $('#loading').hidden = false;
  try{
-   const next = await api('/api?'+new URLSearchParams({currency:typeof selected==="string"?selected:currency.value,start:startDay()}));
+   $('#dates').hidden=period.value!=='custom';
+   const end=period.value==='custom'?$('#toDate').value:'';
+   if(period.value==='custom'&&(!startDay()||!end)) throw Error('Select both dates.');
+   const next = await api('/api?'+new URLSearchParams({currency:typeof selected==="string"?selected:currency.value,start:startDay(),end}));
    if(id!==request) return;
    const code=typeof selected==='string'?selected:currency.value;
    state = next;
@@ -82,20 +86,30 @@ function movement(t){
 }
 const findAccount=id=>state.directory.find(a=>a.id===Number(id));
 function render(){
- const home=page==='Dashboard', accounts=page==='Accounts', extra=['Backups','Analytics'].includes(page);
+ const home=page==='Dashboard', accounts=page==='Accounts', extra=['Backups','Analytics','Categories','Income','Expenses','Settings','Reports'].includes(page);
  $('h1').textContent=page;
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
  if(!state) return;
+ $('#undo').disabled=!state.undo;
  $('#mode').textContent=state.demo?'Demo data':'Local data';
- $('#quick').lastChild.textContent=accounts||!state.accounts.length?'Add account':'Add transaction';
+ $('#quick').lastChild.textContent=accounts||!state.accounts.some(a=>!a.deleted)?'Add account':'Add transaction';
  $('#metrics').hidden=$('#trend').hidden=$('#all').hidden=!home;
  $('#overview').hidden=!home&&!accounts;
  $('#transactions').hidden=accounts||extra;
  $('#overview').classList.toggle('full',accounts);
+ $('#accounts').hidden=false;
  $('#create').hidden=accounts;
  $('#extra').hidden=!extra;
  if(extra){
-   $('#extra').innerHTML=page==='Analytics'?analytics():backups();
+   if(['Settings','Reports'].includes(page)){
+     $('#extra').innerHTML=page==='Settings'?settingsPage():reportPage();
+     return;
+   }
+   if(['Income','Expenses'].includes(page)){
+     $('#extra').innerHTML=planningPage(page==='Income'?'income':'expense');
+     return;
+   }
+   $('#extra').innerHTML=page==='Categories'?categoryPage():page==='Analytics'?analytics():backups();
    return;
  }
  $('#metrics').innerHTML=[['income','Income'],['expense','Spending']].map(([key,title])=>
@@ -105,15 +119,21 @@ function render(){
  const deleted=state.directory.filter(a=>a.deleted&&a.currency===currency.value);
  $('#deleted').innerHTML=accounts&&deleted.length?`<details><summary>Deleted accounts (${deleted.length})</summary>${deleted.map(a=>`<div class="account">${escapeText(a.name)}<button data-reopen="${a.id}">Reopen</button></div>`).join('')}</details>`:'';
  $('#transactions h2').textContent=home?'Recent transactions':'All transactions';
+ $('#filters').hidden=home;
+ if(!home) filterTools();
+ renderRows(home);
+ if(home){applyWidgets();draw()}
+}
+function renderRows(home=false){
  const categories=new Map(state.categories.map(c=>[c.id,escapeText(c.name)]));
- $('#rows').innerHTML=state.entries.length?`<table><thead><tr><th>Description</th><th>Category</th><th>Account</th><th>Date</th><th class="amount">Amount</th><th></th></tr></thead><tbody>${
- (home?state.entries.slice(0,5):state.entries).map(t=>`<tr>
- <td><div class="description"><i class="${t.kind}" title="${t.kind}">${icon(t.kind)}</i><div>${escapeText(t.description)}${t.other?'<br><small>'+movement(t)+'</small>':''}</div></div></td>
- <td>${categories.get(t.category)||({adjustment:'Adjustment',exchange:'Exchange',transfer:'Transfer'})[t.kind]}</td><td>${escapeText(findAccount(t.account).name)}</td><td>${t.day}</td>
+ const entries=home?state.entries.slice(0,5):filtered();
+ $('#rows').innerHTML=entries.length?`<table><thead><tr><th>Description</th><th>Category</th><th>Account</th><th>Date</th><th class="amount">Amount</th><th></th></tr></thead><tbody>${
+ entries.map(t=>`<tr>
+ <td><div class="description"><i class="${t.kind}" title="${t.kind}">${icon(t.kind)}</i><div>${home?'':`<input type="checkbox" class="pick" value="${t.id}" aria-label="Select transaction">`}${escapeText(t.description)}${meta(t)}${t.other?'<br><small>'+movement(t)+'</small>':''}</div></div></td>
+ <td>${t.parts.map(p=>categories.get(p.category)+(t.parts.length>1?' '+money(p.minor):'')).join('<br>')||({adjustment:'Adjustment',exchange:'Exchange',transfer:'Transfer'})[t.kind]}</td><td>${escapeText(findAccount(t.account).name)}</td><td>${t.day}</td>
  <td class="amount ${t.kind}">${t.kind==='transfer'?'↔ '+money(-BigInt(t.minor)):(BigInt(t.minor)>0n?'+':'')+money(t.minor)}</td>
- <td><div class="actions"><button class="plain" data-edit="${t.id}">Edit</button><button class="plain" data-id="${t.id}" aria-label="Remove transaction" title="Remove transaction">${icon('trash')}</button></div></td></tr>`).join('')
+ <td><div class="actions"><button class="plain" data-copy="${t.id}">Copy</button><button class="plain" data-edit="${t.id}">Edit</button><button class="plain" data-id="${t.id}" aria-label="Remove transaction" title="Remove transaction">${icon('trash')}</button></div></td></tr>`).join('')
  }</tbody></table>`:'<div class="empty">No transactions in this period. Add a record or change the date range.</div>';
- if(home) draw();
 }
 function analytics(){
  const flows=state.entries.filter(t=>['income','expense'].includes(t.kind));
@@ -123,7 +143,7 @@ function analytics(){
    if(!months.has(month)) months.set(month,{income:0n,expense:0n});
    months.get(month)[t.kind]+=value;
    const group=buckets[t.kind];
-   group.set(t.category,(group.get(t.category)||0n)+value);
+   for(const p of t.parts) group.set(p.category,(group.get(p.category)||0n)+BigInt(p.minor));
  }
  function breakdown(kind,title,total){
    const rows=[...buckets[kind]].sort((a,b)=>a[1]===b[1]?0:a[1]>b[1]?-1:1);
@@ -196,8 +216,11 @@ function entryFields(record){
  <label><span id="amountLabel">Amount</span><input name="value" inputmode="decimal" required></label>
  <label>To account<select name="target" required></select></label>
  <label>Amount received<input name="received" inputmode="decimal" required></label><div class="note"></div>`;
+ $('#fields').insertAdjacentHTML('beforeend','<label>Gross income (optional)<input name="gross" inputmode="decimal"></label>');
+ if(record?.gross) f.gross.value=decimal(record.gross,code);
+ if(record) f.kind.value=record.kind;
+ detailFields(record,code);
  if(record){
-   f.kind.value=record.kind;
    f.account.value=from;
    f.description.value=record.description;
    const signed=decimal(debit,code);
@@ -206,14 +229,15 @@ function entryFields(record){
  }
  function refresh(){
    const type=f.kind.value, adjust=type==='adjustment', exchange=type==='exchange', pair=exchange||type==='transfer';
+   refreshDetails(type);
+   f.gross.disabled=f.gross.parentElement.hidden=type!=='income';
    f.description.required=!adjust&&!pair;
    f.description.placeholder=adjust?'Balance Adjustment':pair?type:'';
-   f.category.disabled=f.category.parentElement.hidden=adjust||pair;
    f.target.disabled=f.target.parentElement.hidden=!pair;
    f.received.disabled=f.received.parentElement.hidden=!exchange;
-   $('#amountLabel').textContent=(adjust?'Signed change':pair?'Amount sent':'Amount')+' · '+code;
+   $('#amountLabel').textContent=(type==='income'?'Net income':adjust?'Signed change':pair?'Amount sent':'Amount')+' · '+code;
    if(f.category.dataset.kind!==type){
-     f.category.innerHTML='<option value="">Select category</option>'+options(state.categories.filter(c=>c.kind===type));
+     f.category.innerHTML='<option value="">Select category</option>'+options(state.categories.filter(c=>c.kind===type&&!c.archived));
      f.category.dataset.kind=type;
    }
    const targets=active.filter(a=>a.id!==Number(f.account.value)&&(a.currency!==code)===exchange);
@@ -221,6 +245,7 @@ function entryFields(record){
    $('.note').textContent=pair&&!targets.length?'Create another account '+(exchange?'in a different currency.':'in '+code+'.'):'';
  }
  f.kind.onchange=f.account.onchange=refresh;
+ if(!record && page==='Income') f.kind.value='income';
  refresh();
  if(record?.category) f.category.value=record.category;
  if(to) f.target.value=to;
@@ -252,13 +277,15 @@ function openForm(action,record){
  form.onsubmit=async e=>{
    e.preventDefault();
    const payload={action,currency:currency.value,version:state.version,...Object.fromEntries(new FormData(form))};
-   if(record?.id) payload.id=record.id;
+   if(action==='entry'&&record?.other) payload.currency=findAccount(legs(record)[0]).currency;
+   if(record?.id && action!=='entry') payload.id=record.id;
    if(action==='restore') payload.name=record.name;
    $('#save').disabled=$('#cancel').disabled=true;
    try{
+     if(['entry','edit'].includes(action)) await collectDetails(payload,record);
      await api('/api',payload);
      dialog.close();
-     if(payload.when && payload.when<startDay()) period.value='';
+     if(payload.when && (payload.when<startDay()||payload.when>state.end)) period.value='';
      if(action==='restore') currency.value='EUR';
      await load(action==='currency'?payload.code.toUpperCase():undefined);
    }catch(err){$('form p').textContent=err.message}
@@ -270,11 +297,13 @@ dialog.oncancel=e=>{if($('#save').disabled)e.preventDefault()};
 $('#cancel').onclick=()=>dialog.close();
 $('#create').onclick=()=>openForm('account');
 $('#newCurrency').onclick=()=>openForm('currency');
-$('#quick').onclick=()=>openForm(page==='Accounts'||!state.accounts.length?'account':'entry');
+$('#quick').onclick=()=>openForm(page==='Accounts'||!state.accounts.some(a=>!a.deleted)?'account':'entry');
 $('#rows').onclick=e=>{
  const b=e.target.closest('button');
  if(!b) return;
- const t=state.entries.find(t=>t.id===Number(b.dataset.id||b.dataset.edit));
+ if(b.dataset.receipt) return downloadReceipt(b.dataset.receipt);
+ const t=state.entries.find(t=>t.id===Number(b.dataset.id||b.dataset.edit||b.dataset.copy));
+ if(b.dataset.copy) return openForm('entry',{...t,receipt:null,day:iso(new Date())});
  if([t.account,t.other].some(id=>id&&findAccount(id).deleted)){
    alert('Reopen deleted accounts before changing their history.');
    return;
@@ -288,6 +317,11 @@ $('#accounts').addEventListener('click',e=>{
 });
 $('#extra').onclick=e=>{
  const b=e.target.closest('button');
+ if(b?.id==='export') return exportReport();
+ if(b?.id==='resetWidgets'){localStorage.removeItem('widgets');render();return}
+ if(b?.id==='toggleTheme'){$('#theme').click();render();return}
+ if(b?.dataset.planAction) return planAction(b);
+ if(b?.dataset.categoryOp) return editCategory(b);
  if(b?.id==='backup') openForm('backup');
  if(b?.dataset.restore) openForm('restore',{name:state.backups[b.dataset.restore]});
 };
@@ -309,5 +343,14 @@ $('#theme').onclick=()=>{
 new ResizeObserver(()=>draw()).observe($('canvas'));
 $('canvas').onpointermove=e=>draw(e.offsetX);
 $('canvas').onpointerleave=()=>draw();
+$("#undo").onclick=()=>operation("Undo "+state.undo+"?", "undo", "Restore the state before this change across all currencies.");
+$('#extra').onchange=settingChange;
+$('#fromDate').value=startDay();
+$('#toDate').value=$('#toDate').max=$('#fromDate').max=iso(new Date());
+$('#fromDate').onchange=$('#toDate').onchange=()=>load();
 currency.onchange=period.onchange=$('#retry').onclick=load;
-load();
+async function boot(){
+ await load();
+ if(state && localStorage.defaultCurrency && state.currencies[localStorage.defaultCurrency]!==undefined && localStorage.defaultCurrency!==currency.value) await load(localStorage.defaultCurrency);
+}
+boot();

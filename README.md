@@ -1,4 +1,4 @@
-# Asset Tracker · Phase 2
+# Asset Tracker · Beta · Phases 1–5
 
 Run in PowerShell on Windows with Python 3.12+ and bundled SQLite 3.37+ with serialize/deserialize support. No packages or internet required.
 
@@ -8,6 +8,16 @@ Run in PowerShell on Windows with Python 3.12+ and bundled SQLite 3.37+ with ser
 | Sample data | `python server.py --demo` | http://127.0.0.1:8766/ | data/demo.sqlite |
 
 Keep the terminal open. Stop with Ctrl+C. Both ledgers persist independently. Demo records are seeded once. Choose All time for older samples.
+
+**Before using beta** stop the old server. Git branches share the ignored data folder. Beta automatically backs up and upgrades each ledger on its first launch. Older versions cannot open the upgraded file. Try the demo first.
+
+## New in beta
+
+See the [beta guide](docs/beta.md) for detailed behavior and limits.
+
+- **Transactions and Categories** support filtering, sorting, duplicate warnings, copies, atomic bulk changes, merchant and location fields, split amounts, receipt attachments and category management. Undo covers the last change during the current session.
+- **Income and Expenses** track expected and actual payments, recurring schedules, gross and net income, averages and growth. Confirm payments to change balances.
+- **Reports and Settings** add custom dates, monthly savings and tracked net worth, CSV export and browser-local widget preferences. Downloaded receipts and CSV files are outside encrypted storage.
 
 ## Using the ledger
 
@@ -22,15 +32,15 @@ Keep the terminal open. Stop with Ctrl+C. Both ledgers persist independently. De
 
 Windows DPAPI protects the database and backup contents for the current Windows profile. Keep access to that profile and machine. These backups are not portable exports. There is no app password. Other processes running as you or clients accessing the running local server may read your data. Use a trusted desktop.
 
-On first launch, Phase 1 files are upgraded automatically after a verified encrypted migration backup. To upgrade without starting the app, use `python server.py --migrate-only` or add `--demo`. Stop older versions first. Never open these encrypted files in a raw SQLite editor.
+On first launch, older files are upgraded automatically after a verified encrypted migration backup. To upgrade without starting the app, use `python server.py --migrate-only` or add `--demo`. Stop older versions first. Never open these encrypted files in a raw SQLite editor.
 
 The first successful change of each local day saves the previous ledger. Use **Backups → Back up now** for a dated snapshot including today's changes. The Backups page covers every currency in the open ledger. Select **Restore** to replace the entire ledger after validation. A before-restore snapshot preserves the state you are leaving. Restore that snapshot to roll back. Backups accumulate under `data/backups/personal/` or `data/backups/demo/`. No automatic pruning or off-device copy is performed.
 
-If the live file is unreadable, stop the server. Preserve the damaged file separately, then copy a known good Phase 2 .atb snapshot into the matching live file path above and restart under the same Windows profile. Use the in-app restore for a migration snapshot. Older plaintext copies elsewhere are outside this migration.
+If the live file is unreadable, stop the server. Preserve the damaged file separately, then copy a known good encrypted .atb snapshot into the matching live file path above and restart under the same Windows profile. Use the in-app restore for a migration snapshot. Older plaintext copies elsewhere are outside this migration.
 
 ## Verification
 
-Run `python -B -m unittest discover -s tests -v` for 16 tests. Optional checks are `node --check web/app.js` and `python -B browser_check.py` with Windows Chrome in its standard Program Files path. The browser test runs on a disposable encrypted demo and profile. Phase 2 passed these checks. Full accessibility and responsive visual testing remain open.
+Run `python -B -m unittest discover -s tests -v` for 26 tests. Optional checks are `Get-ChildItem web/*.js | ForEach-Object { node --check $_.FullName }` and `python -B browser_check.py` with Windows Chrome in its standard Program Files path. The browser test runs on a disposable encrypted demo and profile. The beta passed these checks. Full accessibility and responsive visual testing remain open.
 
 See [architecture and financial rules](docs/architecture.md), [base schema](schema.sql), [Phase 2 migration](migration.sql) and [milestones](docs/roadmap.md). The original requirements below cover the full product.
 

@@ -8,7 +8,7 @@ from database import ROOT
 from storage import Store
 
 FILES = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
-         "/app.js": ("app.js", "text/javascript")}
+         "/reports.js": ("reports.js", "text/javascript"), "/planning.js": ("planning.js", "text/javascript"), "/manage.js": ("manage.js", "text/javascript"), "/app.js": ("app.js", "text/javascript")}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -36,15 +36,17 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.command == "POST":
                 size = int(self.headers.get("Content-Length", 0))
-                if not 0 < size <= 8192 or self.headers.get_content_type() != "application/json":
-                    return self.reply({"error": "Expected a small JSON request."}, 400)
+                if not 0 < size <= 3000000 or self.headers.get_content_type() != "application/json":
+                    return self.reply({"error": "Use a receipt under 2 MiB."}, 400)
                 self.server.store.write(**json.loads(self.rfile.read(size)))
                 result = {"ok": True}
+            elif "receipt" in parse_qs(url.query):
+                result = self.server.store.receipt(int(parse_qs(url.query)["receipt"][0]))
             else:
                 result = self.server.store.read(**{k: v[0] for k, v in parse_qs(url.query).items()})
         except sqlite3.IntegrityError:
             return self.reply({"error": "Check for an existing account with this name."}, 409)
-        except (KeyError, TypeError, OverflowError, sqlite3.ProgrammingError):
+        except (AttributeError, KeyError, TypeError, OverflowError, sqlite3.ProgrammingError):
             return self.reply({"error": "Check the fields and try again."}, 400)
         except ValueError as exc:
             return self.reply({"error": str(exc)}, 400)

@@ -1,4 +1,5 @@
 """Single-process Windows store. Only encrypted snapshots are written to disk."""
+import base64
 import ctypes as ct
 import os
 import tempfile
@@ -7,7 +8,7 @@ from contextlib import closing, contextmanager
 from datetime import datetime
 from uuid import uuid4
 
-from database import connect, initialize
+from database import VERSION, connect, initialize
 from ledger import audit, command, snapshot
 
 
@@ -56,6 +57,12 @@ def validate(db):
     if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok" or db.execute(
             "PRAGMA foreign_key_check").fetchone():
         raise ValueError("Database integrity check failed.")
+    if db.execute("PRAGMA user_version").fetchone()[0] >= 3:
+        if db.execute("""SELECT t.id FROM transactions t JOIN postings p ON t.id=p.tx
+            LEFT JOIN allocations x ON x.tx=t.id LEFT JOIN categories c ON c.id=x.category
+            WHERE t.category IS NOT NULL GROUP BY t.id
+            HAVING coalesce(sum(x.minor),0)<>abs(p.minor) OR min(c.kind=t.kind)=0 LIMIT 1""").fetchone():
+            raise ValueError("Invalid category allocations.")
     for table in ("transactions", "accounts", "postings", "categories", "audit", "currencies"):
         db.execute(f"SELECT 1 FROM {table} LIMIT 1")
     if db.execute("""SELECT t.id FROM transactions t LEFT JOIN postings p ON t.id=p.tx
@@ -70,6 +77,7 @@ def validate(db):
 
 class Store:
     def __init__(self, path, demo=False):
+        self.undo = None
         self.path = path
         self.demo = demo
         self.prefix = b"AssetTracker/demo/" if demo else b"AssetTracker/personal/"
@@ -96,8 +104,10 @@ class Store:
             else:
                 with self.open(self.unlock(raw)) as db:
                     validate(db)
-                    if db.execute("PRAGMA user_version").fetchone()[0] != 2:
-                        raise ValueError("Unexpected database version.")
+                    if db.execute("PRAGMA user_version").fetchone()[0] != VERSION:
+                        self.backup(raw, "migration")
+                        initialize(db)
+                        self.save(db)
 
     @contextmanager
     def open(self, raw=None):
@@ -136,9 +146,17 @@ class Store:
             raise ValueError("Backup verification failed.")
         return path.name
 
+    def receipt(self, key):
+        with self.lock, self.open(self.unlock(self.path.read_bytes())) as db:
+            row = db.execute("""SELECT name,content FROM receipts JOIN transactions ON tx=id
+                                WHERE tx=? AND NOT voided""", (key,)).fetchone()
+            if not row:
+                raise ValueError("Receipt unavailable.")
+            return dict(name=row[0], content=base64.b64encode(row[1]).decode())
+
     def read(self, **params):
         with self.lock, self.open(self.unlock(self.path.read_bytes())) as db:
-            return dict(snapshot(db, **params), demo=self.demo, backups=self.backups(), version=self.version)
+            return dict(snapshot(db, **params), undo=self.undo[1] if self.undo else None, demo=self.demo, backups=self.backups(), version=self.version)
 
     def write(self, action, currency, version, **params):
         with self.lock:
@@ -148,6 +166,16 @@ class Store:
             raw = self.unlock(current)
             if action == "backup":
                 self.backup(current, "manual")
+                return
+            if action == "undo":
+                if not self.undo:
+                    raise ValueError("Nothing to undo.")
+                with self.open(self.unlock(self.undo[0])) as db:
+                    with db:
+                        audit(db, "database", 0, "undo", operation=self.undo[1])
+                    self.backup(current, "before-undo")
+                    self.save(db)
+                self.undo = None
                 return
             if action == "restore":
                 name = params["name"]
@@ -161,6 +189,7 @@ class Store:
                     with db:
                         audit(db, "database", 0, "restore", backup=name, rollback=rollback)
                     self.save(db)
+                self.undo = None
                 return
             with self.open(raw) as db:
                 with db:
@@ -170,3 +199,4 @@ class Store:
                 if not any(self.folder.glob(today + "_*_daily.atb")):
                     self.backup(current, "daily")
                 self.save(db)
+                self.undo = (current, f"{action} · {currency}")
