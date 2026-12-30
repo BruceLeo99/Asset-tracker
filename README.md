@@ -1,6 +1,25 @@
 # Asset Tracker · Beta · Phases 1–5
 
-Run in PowerShell on Windows with Python 3.12+ and bundled SQLite 3.37+ with serialize/deserialize support. No packages or internet required.
+One codebase runs on Windows and Ubuntu. Use Python 3.12+ with SQLite 3.37+ and sqlite3 serialization support. The app runs offline.
+
+## Ubuntu
+
+Tested with Ubuntu 24.04.2 under WSL 2, system Python 3.12.3, SQLite 3.45.1 and cryptography 41.0.7. From the project directory, check the installed dependencies and start the demo.
+
+```bash
+/usr/bin/python3 -c "import sqlite3, cryptography; print(sqlite3.sqlite_version, cryptography.__version__)"
+/usr/bin/python3 server.py --demo
+```
+
+Open [the demo](http://127.0.0.1:8766/). Run `/usr/bin/python3 server.py` for [your personal ledger](http://127.0.0.1:8765/). Ubuntu needs the Python package provided by `python3-cryptography`. A virtual environment may hide this system package. The app never installs dependencies.
+
+Linux keeps `personal.sqlite`, `demo.sqlite` and the `backups/` directory in `~/.local/share/asset-tracker/`. The matching keys live in `~/.config/asset-tracker/personal.key` and `~/.config/asset-tracker/demo.key`. Use the same non-root Linux user each time. **Back up each key separately and privately.** Keep it owned by your account with permissions 600. Anyone with both files can read the ledger. Losing a key makes the corresponding database and backups unreadable.
+
+Windows and Ubuntu use separate ledgers even in a shared WSL checkout. Git does not synchronize records. A Windows-encrypted file cannot be opened on Ubuntu or vice versa.
+
+## Windows
+
+Run in PowerShell. No third-party Python packages are needed.
 
 | Purpose | Command | Open in a browser | Encrypted file |
 |---|---|---|---|
@@ -9,7 +28,7 @@ Run in PowerShell on Windows with Python 3.12+ and bundled SQLite 3.37+ with ser
 
 Keep the terminal open. Stop with Ctrl+C. Both ledgers persist independently. Demo records are seeded once. Choose All time for older samples.
 
-**Before using beta** stop the old server. Git branches share the ignored data folder. Beta automatically backs up and upgrades each ledger on its first launch. Older versions cannot open the upgraded file. Try the demo first.
+**Before using beta** stop the old server. Git branches on the same platform share the ledger directory. Beta automatically backs up and upgrades each older ledger on its first launch. Older versions cannot open the upgraded file. Try the demo first.
 
 ## New in beta
 
@@ -30,17 +49,17 @@ See the [beta guide](docs/beta.md) for detailed behavior and limits.
 
 ## Backup and recovery
 
-Windows DPAPI protects the database and backup contents for the current Windows profile. Keep access to that profile and machine. These backups are not portable exports. There is no app password. Other processes running as you or clients accessing the running local server may read your data. Use a trusted desktop.
+Windows DPAPI protects the database and backups for the current Windows profile. Keep access to that profile and machine. Ubuntu uses AES-256-GCM and the matching Linux key described above. There is no app password. Other processes running as you or clients accessing the running local server may read your data. Use a trusted desktop.
 
 On first launch, older files are upgraded automatically after a verified encrypted migration backup. To upgrade without starting the app, use `python server.py --migrate-only` or add `--demo`. Stop older versions first. Never open these encrypted files in a raw SQLite editor.
 
-The first successful change of each local day saves the previous ledger. Use **Backups → Back up now** for a dated snapshot including today's changes. The Backups page covers every currency in the open ledger. Select **Restore** to replace the entire ledger after validation. A before-restore snapshot preserves the state you are leaving. Restore that snapshot to roll back. Backups accumulate under `data/backups/personal/` or `data/backups/demo/`. No automatic pruning or off-device copy is performed.
+The first successful change of each local day saves the previous ledger. Use **Backups → Back up now** for a dated snapshot including today's changes. The Backups page covers every currency in the open ledger. Select **Restore** to replace the entire ledger after validation. A before-restore snapshot preserves the state you are leaving. Restore that snapshot to roll back. Backups accumulate under `backups/personal/` or `backups/demo/` inside the platform's ledger directory. No automatic pruning or off-device copy is performed.
 
-If the live file is unreadable, stop the server. Preserve the damaged file separately, then copy a known good encrypted .atb snapshot into the matching live file path above and restart under the same Windows profile. Use the in-app restore for a migration snapshot. Older plaintext copies elsewhere are outside this migration.
+If the live file is unreadable, stop the server. Preserve the damaged file separately, then copy a known good encrypted .atb snapshot into the matching live file path above and restart with the original Windows profile or the matching Ubuntu key. Use the in-app restore for a migration snapshot. Older plaintext copies elsewhere are outside this migration.
 
 ## Verification
 
-Run `python -B -m unittest discover -s tests -v` for 26 tests. Optional checks are `Get-ChildItem web/*.js | ForEach-Object { node --check $_.FullName }` and `python -B browser_check.py` with Windows Chrome in its standard Program Files path. The browser test runs on a disposable encrypted demo and profile. The beta passed these checks. Full accessibility and responsive visual testing remain open.
+Run `python -B -m unittest discover -s tests -v` on Windows or `/usr/bin/python3 -B -m unittest discover -s tests -v` on Ubuntu. All 30 tests run on Linux, with four Linux-specific tests skipped on Windows. The optional `browser_check.py` uses installed Chrome or Chromium and a disposable encrypted demo and profile. Windows Chrome and both Ubuntu HTTP server modes passed. Full accessibility and responsive visual testing remain open.
 
 See [architecture and financial rules](docs/architecture.md), [base schema](schema.sql), [Phase 2 migration](migration.sql) and [milestones](docs/roadmap.md). The original requirements below cover the full product.
 

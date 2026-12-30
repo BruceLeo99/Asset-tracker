@@ -1,6 +1,8 @@
 import argparse
 import json
 import sqlite3
+import sys
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -62,11 +64,21 @@ if __name__ == "__main__":
     parser.add_argument("--demo", action="store_true")
     parser.add_argument("--migrate-only", action="store_true", help="Upgrade and verify storage, then exit")
     args = parser.parse_args()
+    if not all(hasattr(sqlite3.Connection, method) for method in ("serialize", "deserialize")) or sqlite3.sqlite_version_info < (3,37):
+        parser.error("Use Python 3.12+ with SQLite 3.37+ and sqlite3 serialization support.")
     folder = ROOT / "data"
-    folder.mkdir(exist_ok=True)
+    key_dir = None
+    if sys.platform == "linux":
+        folder = Path.home() / ".local" / "share" / "asset-tracker"
+        key_dir = Path.home() / ".config" / "asset-tracker"
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = folder / ("demo.sqlite" if args.demo else "personal.sqlite")
-    with ThreadingHTTPServer(("127.0.0.1", 8766 if args.demo else 8765), Handler) as server:
-        server.store = Store(path, args.demo)
+    port = 8766 if args.demo else 8765
+    with ThreadingHTTPServer(("127.0.0.1", port), Handler, bind_and_activate=not args.migrate_only) as server:
+        try:
+            server.store = Store(path, args.demo, key_dir=key_dir)
+        except (RuntimeError, ValueError, OSError, sqlite3.Error) as exc:
+            parser.error(str(exc))
         if args.migrate_only:
             server.store.read(currency="EUR")
             print(f"Verified encrypted storage for {path.name}")

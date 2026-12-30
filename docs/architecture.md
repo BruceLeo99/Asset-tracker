@@ -2,7 +2,7 @@
 
 ## Scope and dependencies
 
-The [requirements](../README.md) describe a single desktop browser app. Assume a trusted OS account, one local user and one running server. No cloud, CDN, background sync or network permission needed. Use Windows with DPAPI, SQLite serialization support and CPython 3.12+ with bundled SQLite 3.37+ (STRICT tables), SQL, HTML5, CSS and ES2022 in a current desktop Edge, Chrome or Firefox. Development machine has Python 3.14.0 and SQLite 3.50.4. Node 24.14.1 is optional for syntax checks. No package manager, compiler, standalone SQLite or installation required.
+The [requirements](../README.md) describe a single desktop browser app. Assume a trusted OS account, one local user and one running server. No cloud, CDN, background sync or external network needed. Use Windows with DPAPI or Ubuntu with Python cryptography. Both require SQLite serialization support and CPython 3.12+ with SQLite 3.37+ (STRICT tables), SQL, HTML5, CSS and ES2022 in a current desktop Edge, Chrome or Firefox. Node is optional for syntax checks.
 
 ## Modules and directory plan
 
@@ -11,7 +11,8 @@ The [requirements](../README.md) describe a single desktop browser app. Assume a
 - ledger.py validates commands and derives summaries. Keep one write transaction per command including its audit event. Read a consistent snapshot per request.
 - management.py handles allocations, receipt validation, category administration and bulk actions. planning.py expands calendar occurrences and computes complete-period averages. reports.py reconciles the monthly roll-forward. Browser modules manage.js, planning.js and reports.js handle these views.
 - database.py owns SQLite connections, schema.sql initialization and demo creation. Use user_version for incremental migrations, refuse unknown versions and back up before future upgrades.
-- data/ holds ignored, separate personal and demo files. storage.py loads a Windows DPAPI-protected SQLite image into memory. See [Microsoft DPAPI](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata). The server has no login. Local processes can access the running API. Audit is for recovery and review, not tamper evidence.
+- storage.py loads an encrypted SQLite image into memory. Windows keeps personal and demo files in the ignored data/ directory and preserves the existing [DPAPI format](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata). The server has no login. Local processes can access the running API. Audit is for recovery and review, not tamper evidence.
+- Linux uses linux_storage.py and the [cryptography AESGCM API](https://cryptography.io/en/latest/hazmat/primitives/aead/). The versioned header is authenticated as associated data. Each encryption has a fresh 12-byte random nonce. The server separates data and owner-only keys under the Linux home directory, including in WSL. Missing keys on encrypted files, authentication failure and foreign formats stop loading. There is no plaintext fallback or cross-platform data conversion. The [runbook](../README.md) lists paths and recovery requirements.
 - tests/ uses isolated temporary databases. docs/ contains decisions and [delivery plan](roadmap.md).
 
 ## Storage lifecycle

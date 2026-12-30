@@ -1,7 +1,8 @@
-"""Single-process Windows store. Only encrypted snapshots are written to disk."""
+"""Single-process store. Only encrypted snapshots are written to disk."""
 import base64
 import ctypes as ct
 import os
+import sys
 import tempfile
 import threading
 from contextlib import closing, contextmanager
@@ -76,7 +77,7 @@ def validate(db):
 
 
 class Store:
-    def __init__(self, path, demo=False):
+    def __init__(self, path, demo=False, *, key_dir=None):
         self.undo = None
         self.path = path
         self.demo = demo
@@ -85,6 +86,21 @@ class Store:
         self.folder.mkdir(parents=True, exist_ok=True)
         self.lock = threading.Lock()
         self.version = uuid4().hex
+        self.linux = None
+        if sys.platform == "linux":
+            from linux_storage import LinuxCipher, HEADER
+
+            create = not path.exists() and not self.backups()
+            if path.exists():
+                with path.open("rb") as stream:
+                    header = stream.read(len(HEADER))
+                create = header.startswith(b"SQLite format 3") and not self.backups()
+                if not header.startswith((HEADER, b"SQLite format 3")):
+                    raise ValueError("Expected a Linux ledger. Windows files require the original Windows profile.")
+            keys = key_dir if key_dir is not None else path.parent / ".keys"
+            self.linux = LinuxCipher(keys / ("demo.key" if demo else "personal.key"), create)
+        elif sys.platform != "win32":
+            raise RuntimeError("Asset Tracker supports Windows and Linux.")
         if not path.exists():
             if self.backups():
                 raise ValueError("Database missing. Recover a backup before starting.")
@@ -119,13 +135,14 @@ class Store:
             yield db
 
     def protect(self, raw):
-        encrypted = dpapi(self.prefix + raw)
+        plain = self.prefix + raw
+        encrypted = self.linux.encrypt(plain) if self.linux else dpapi(plain)
         if self.unlock(encrypted) != raw:
             raise ValueError("Encrypted file verification failed.")
         return encrypted
 
     def unlock(self, data):
-        plain = dpapi(data, True)
+        plain = self.linux.decrypt(data) if self.linux else dpapi(data, True)
         if not plain.startswith(self.prefix):
             raise ValueError("Backup belongs to a different ledger.")
         return plain[len(self.prefix):]
@@ -156,7 +173,9 @@ class Store:
 
     def read(self, **params):
         with self.lock, self.open(self.unlock(self.path.read_bytes())) as db:
-            return dict(snapshot(db, **params), undo=self.undo[1] if self.undo else None, demo=self.demo, backups=self.backups(), version=self.version)
+            return dict(snapshot(db, **params), undo=self.undo[1] if self.undo else None,
+                        demo=self.demo, backups=self.backups(), version=self.version,
+                        storage="linux" if self.linux else "windows")
 
     def write(self, action, currency, version, **params):
         with self.lock:

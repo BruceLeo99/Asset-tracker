@@ -1,4 +1,5 @@
-"""Optional Windows smoke test with installed Chrome and an isolated demo."""
+"""Optional smoke test with installed Chrome or Chromium and an isolated demo."""
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -161,7 +162,12 @@ exercise().catch(error=>document.title=error.message);
 
 
 def check():
-    chrome = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
+    chrome = next((p for p in (shutil.which("google-chrome"), shutil.which("chromium"),
+                               shutil.which("chromium-browser"),
+                               "C:/Program Files/Google/Chrome/Application/chrome.exe")
+                   if p and Path(p).is_file()), None)
+    if not chrome:
+        raise SystemExit("Optional browser check requires an installed Chrome or Chromium.")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         root = Path(folder)
         with ThreadingHTTPServer(("127.0.0.1", 0), BrowserFixture) as server:

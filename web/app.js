@@ -163,7 +163,8 @@ function analytics(){
 }
 function backups(){
  return `<article><div class="heading"><h2>Encrypted backups</h2><button id="backup">Back up now</button></div>
- <p>All currencies · This Windows profile only. The first change each day saves a copy of the previous ledger. Restoring also saves the current ledger.</p>
+ <p>All currencies · ${state.storage==='linux'?`Keep a separate private backup of ~/.config/asset-tracker/${state.demo?'demo':'personal'}.key. You need it to restore your files.`:'Keep access to this Windows profile.'}</p>
+ <p>The first change each day saves a copy of the previous ledger. Restoring also saves the current ledger.</p>
  ${state.backups.map((name,i)=>`<div class="account">${escapeText(name.slice(0,10))} · ${escapeText(name.slice(11,19).replaceAll('-',':'))}<b>${escapeText(name.split('_').at(-1).slice(0,-4))}</b><button data-restore="${i}">Restore</button></div>`).join('')||'<p>No backups yet.</p>'}</article>`;
 }
 function draw(pointer){
