@@ -1,5 +1,5 @@
 function operation(title,action,html,extra={}){
- $('dialog h2').textContent=title;
+ $('dialog h2').textContent=tr(title);
  $('form p').textContent='';
  $('#fields').innerHTML=html;
  $('#save').textContent='Confirm';
@@ -15,6 +15,7 @@ function operation(title,action,html,extra={}){
    }catch(err){$('form p').textContent=err.message}
    finally{$('#save').disabled=false}
  };
+ translateLabels(dialog);
  dialog.showModal();
 }
 function categoryPage(){
@@ -33,46 +34,43 @@ function editCategory(b){
  operation(op+' · '+(c?.name||kind),'category',html,{kind,op,key});
  if(op==='rename') form.elements.namedItem('name').value=c.title;
 }
-function detailFields(record,code){
- $('#fields').insertAdjacentHTML('beforeend',`<div id="parts"></div><button id="split" type="button">Split category</button>
+function detailFields(box,record,code){
+ const f=box.elements;
+ box.insertAdjacentHTML('beforeend',`<div class="parts"></div>
  <label>Merchant or payer<input name="merchant" maxlength="80"></label><label>Location<input name="location" maxlength="80"></label>
- <label>Receipt · PDF, PNG or JPEG up to 2 MiB<input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg"></label>
- ${record?.receipt?'<label><input type="checkbox" class="pick" id="removeFile">Remove existing receipt</label>':''}`);
- form.elements.merchant.value=record?.merchant||'';
- form.elements.location.value=record?.location||'';
- function line(p){
-   const el=document.createElement('div');
-   el.className='split';
-   el.innerHTML='<select required aria-label="Allocation category">'+options(state.categories.filter(c=>!c.archived&&c.kind===form.elements.kind.value))+'</select><input required aria-label="Allocated amount" placeholder="Amount" inputmode="decimal"><button type="button">Remove</button>';
-   if(p){
+ <label>Receipt · PDF, PNG or JPEG up to 2 MiB<input type="file" accept=".pdf,.png,.jpg,.jpeg"></label>
+ ${record?.receipt?'<label><input type="checkbox" class="pick removeFile">Remove existing receipt</label>':''}`);
+ f.merchant.value=record?.merchant||'';
+ f.location.value=record?.location||'';
+ // Keep existing split allocations editable without silently merging old records.
+ const area=box.querySelector('.parts');
+ area.dataset.kind=record?.kind||'';
+ if(record?.parts.length>1){
+   for(const p of record.parts){
+     const el=document.createElement('div');
+     el.className='split';
+     el.innerHTML='<select required aria-label="Allocation category">'+options(state.categories.filter(c=>!c.archived&&c.kind===record.kind))+'</select><input required aria-label="Allocated amount" inputmode="decimal">';
      el.querySelector('select').value=p.category;
      el.querySelector('input').value=decimal(p.minor,code);
+     area.append(el);
    }
-   el.querySelector('button').onclick=()=>{el.remove();refreshDetails(form.elements.kind.value)};
-   $('#parts').append(el);
  }
- $('#split').onclick=()=>{
-   if(!$('.split')) line();
-   line();
-   refreshDetails(form.elements.kind.value);
- };
- $('#parts').dataset.kind=record?.kind||'';
- if(record?.parts.length>1) record.parts.forEach(line);
 }
-function refreshDetails(type){
- const area=$('#parts');
- if(area.dataset.kind!==type) area.replaceChildren();
- area.dataset.kind=type;
- $('#split').hidden=!['income','expense'].includes(type);
- const cat=form.elements.category;
- cat.disabled=cat.parentElement.hidden=$('#split').hidden||!!$('.split');
+function refreshDetails(box,type){
+ const area=box.querySelector('.parts');
+ const useParts=area.children.length>0&&area.dataset.kind===type;
+ area.hidden=!useParts;
+ area.querySelectorAll('input,select').forEach(el=>el.disabled=!useParts);
+ const cat=box.elements.category;
+ cat.disabled=cat.parentElement.hidden=!['income','expense'].includes(type)||useParts;
 }
-async function collectDetails(payload,record){
- if($('.split')){
-   payload.parts=Array.from(document.querySelectorAll('.split'),el=>({category:el.querySelector('select').value,value:el.querySelector('input').value}));
+async function collectDetails(box,payload){
+ const parts=box.querySelectorAll('.parts:not([hidden]) .split');
+ if(parts.length){
+   payload.parts=Array.from(parts,el=>({category:el.querySelector('select').value,value:el.querySelector('input').value}));
    payload.category=payload.parts[0].category;
  }
- const file=$('#file').files[0];
+ const file=box.querySelector('[type=file]').files[0];
  if(file){
    if(file.size>2097152) throw Error('Maximum receipt size is 2 MiB.');
    const content=await new Promise((resolve,reject)=>{
@@ -82,7 +80,7 @@ async function collectDetails(payload,record){
      reader.readAsDataURL(file);
    });
    payload.receipt={name:file.name,content};
- }else if($('#removeFile')?.checked) payload.receipt=false;
+ }else if(box.querySelector('.removeFile')?.checked) payload.receipt=false;
 }
 async function downloadReceipt(id){
  try{
@@ -95,13 +93,13 @@ async function downloadReceipt(id){
  }catch(e){alert(e.message)}
 }
 function meta(t){
- const info=[t.merchant,t.location,t.possibleDuplicate?'Possible duplicate':''].filter(Boolean).map(escapeText);
+ const info=[t.merchant,t.location,t.possibleDuplicate?tr('Possible duplicate'):''].filter(Boolean).map(escapeText);
  if(t.receipt) info.push(`<button class="plain" data-receipt="${t.id}">Receipt</button>`);
  return info.length?'<br><small>'+info.join(' · ')+'</small>':'';
 }
 function filterTools(){
  $('#filters').innerHTML=`<input type="search" aria-label="Search" placeholder="Description, merchant, location">
- <select aria-label="Type"><option value="">All types</option><option>income</option><option>expense</option><option>adjustment</option><option>transfer</option><option>exchange</option></select>
+ <select aria-label="Type"><option value="">All types</option><option>income</option><option>expense</option><option>opening</option><option>adjustment</option><option>transfer</option><option>exchange</option></select>
  <select id="accountFilter" aria-label="Account"><option value="">All accounts</option>${options(state.directory.filter(a=>a.currency===currency.value).map(a=>({...a,name:a.name+(a.deleted?' (deleted)':'')})))}</select>
  <select aria-label="Category"><option value="">All categories</option>${options(state.categories)}</select>
  <select aria-label="Order"><option>Newest</option><option>Oldest</option><option>Largest</option><option>Smallest</option></select>

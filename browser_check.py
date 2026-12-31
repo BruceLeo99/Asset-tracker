@@ -16,6 +16,15 @@ class BrowserFixture(Handler):
             body += b"""
 async function exercise(){
     while(!state) await new Promise(resolve=>setTimeout(resolve,20));
+    for(const lang of [...languageCodes.slice(1),'en']){
+      languagePicker.value=lang;
+      languagePicker.onchange();
+      if(document.documentElement.lang!==lang||$('h1').textContent!==tr('Dashboard')) throw Error('Language '+lang);
+      if(!$('#list').textContent.includes('Savings')) throw Error('Account translated');
+      $('#quick').click();
+      if($('#addMore').textContent!==tr('Add more transactions')||form.elements.kind.value!=='expense') throw Error('Translated form');
+      $('#cancel').click();
+    }
     $('#theme').click();
     currency.value='USD';
     await load();
@@ -54,6 +63,7 @@ async function exercise(){
     $('#quick').click();
     f.namedItem('name').value='Travel';
     await submit();
+    if(state.entries[0].kind!=='opening'||state.entries[0].minor!=='0'||!$('#rows i.opening')) throw Error('Missing opening');
     $('[data-page="Accounts"]').click();
     $('#list button').click();
     await submit();
@@ -70,6 +80,10 @@ async function exercise(){
     if(state.entries[0].kind!=='transfer'||state.total!=='1434380') throw Error('Transfer');
     const transfers=$('[data-group="transfers"]');
     if(!transfers.textContent.includes('25.00')||!transfers.textContent.includes('Savings')) throw Error('Transfer breakdown');
+    if(transfers.querySelector('strong')) throw Error('Unexpected transfer total');
+    $('#summary').click();
+    if(!$('#movementCards').textContent.includes('Net received')) throw Error('Summary');
+    $('#summary').click();
     const originalRows=state.movements.transfers.rows;
     state.movements.transfers.rows=Array(8).fill(originalRows[0]);
     renderMovements();
@@ -110,13 +124,16 @@ async function exercise(){
     $('#filters input').dispatchEvent(new Event('input',{bubbles:true}));
     if(document.querySelectorAll('.pick').length!==1) throw Error('Search');
     $('#rows [data-copy]').click();
-    $('#split').click();
-    const lines=document.querySelectorAll('.split');
-    lines[1].querySelector('select').selectedIndex=1;
-    lines[0].querySelector('input').value='1';
-    lines[1].querySelector('input').value='3.50';
+    const beforeBatch=state.entries.length;
+    f.value.value='1';
+    $('#addMore').click();
+    const second=document.querySelectorAll('.entryBox')[1].elements;
+    second.category.selectedIndex=1;
+    second.description.value='Lunch';
+    second.value.value='3.50';
+    if(!form.reportValidity()||f.gross) throw Error('Batch fields');
     await submit();
-    if(state.entries[0].parts.length!==2) throw Error('Split');
+    if(state.entries.length!==beforeBatch+2||state.entries[0].minor!=='-350'||state.entries[1].minor!=='-100') throw Error('Batch');
     $('#undo').click();
     await submit();
     $('[data-page="Dashboard"]').click();
@@ -124,12 +141,11 @@ async function exercise(){
     $('[data-plan-action="new"]').click();
     f.description.value='Part time';
     f.net.value='50';
-    f.gross.value='70';
     f.frequency.value='monthly';
     await submit();
     $('[data-plan-action="settle"]').click();
     await submit();
-    if(state.total!=='1439380'||state.entries[0].gross!=='7000') throw Error('Plan confirmation');
+    if(state.total!=='1439380') throw Error('Plan confirmation');
     $('#undo').click();
     await submit();
     $('[data-page="Expenses"]').click();

@@ -33,7 +33,7 @@ class PhaseTwo(unittest.TestCase):
         state = self.state()
         self.assertEqual([a["balance"] for a in state["accounts"]], ["2000", "10000"])
         self.assertEqual((state["total"], state["income"], state["spending"]), ("12000","0","0"))
-        self.assertEqual(len(state["entries"]), 2)
+        self.assertEqual(len(state["entries"]), 3)
         self.write("void", id=state["entries"][0]["id"])
         self.assertEqual([a["balance"] for a in self.state()["accounts"]], ["12000", "0"])
 

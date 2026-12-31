@@ -29,7 +29,7 @@ class Reports(unittest.TestCase):
                          ("4700","-4000","-2000","-300"))
         self.assertEqual(sum(int(a["balance"]) for a in state["accounts"]),4700)
         self.assertEqual(state["savings"],"6000")
-        self.assertEqual(snapshot(self.db,"USD")["months"][0]["exchange"],"2500")
+        self.assertEqual(snapshot(self.db,"USD","2024-03-01","2024-03-31")["months"][0]["exchange"],"2500")
 
     def test_invalid_dates(self):
         with self.assertRaises(ValueError):
@@ -50,15 +50,15 @@ class Reports(unittest.TestCase):
         command(self.db,"entry","EUR",kind="transfer",account=2,target=1,
                 when="2024-03-02",value="5")
         movements=snapshot(self.db,"EUR")["movements"]
-        self.assertEqual(movements["transfers"]["total"],"4200")
-        self.assertEqual(movements["transfers"]["rows"],[
-            dict(source=1,target=2,amount="3700"),dict(source=2,target=1,amount="500")])
+        self.assertNotIn("total",movements["transfers"])
+        self.assertEqual([r["amount"] for r in movements["transfers"]["rows"]],["500","700","3000"])
+        self.assertEqual(movements["transfers"]["summary"],[dict(source=1,target=2,amount="3200")])
         self.assertEqual(movements["outgoing"]["rows"],[dict(code="USD",local="3000",foreign="3750")])
         self.assertEqual(movements["incoming"]["rows"],[dict(code="USD",local="400",foreign="500")])
         selected=snapshot(self.db,"USD","2024-03-01","2024-03-01")["movements"]
         self.assertEqual(selected["incoming"]["rows"],[dict(code="EUR",local="2500",foreign="2000")])
         self.assertEqual(selected["outgoing"]["total"],"0")
-        self.assertEqual(selected["transfers"]["total"],"0")
+        self.assertEqual(selected["transfers"]["rows"],[])
 
     def test_deletion_uses_current_balance_and_keeps_history(self):
         bank=snapshot(self.db,"EUR",end="2024-01-01")["accounts"][1]
@@ -72,7 +72,7 @@ class Reports(unittest.TestCase):
         current=snapshot(self.db,"EUR")
         self.assertEqual(len(current["accounts"]),1)
         self.assertTrue(current["directory"][1]["deleted"])
-        self.assertEqual(current["movements"]["transfers"]["total"],"6000")
+        self.assertEqual(current["movements"]["transfers"]["summary"],[])
         self.assertEqual(len([t for t in current["entries"] if t["kind"]=="transfer"]),2)
         self.assertEqual(snapshot(self.db,"EUR",end="2024-02-01")["accounts"][1]["balance"],"3000")
 
@@ -84,4 +84,4 @@ class Reports(unittest.TestCase):
         with self.assertRaises(ValueError):
             command(self.db,"delete_account","EUR",id=2)
         command(self.db,"void","EUR",id=state["entries"][0]["id"])
-        self.assertEqual(snapshot(self.db,"EUR")["movements"]["transfers"]["total"],"3000")
+        self.assertEqual(snapshot(self.db,"EUR")["movements"]["transfers"]["summary"][0]["amount"],"3000")

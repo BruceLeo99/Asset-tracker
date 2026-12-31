@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Asset Tracker</title><link rel="stylesheet" href="/style.css"><script defer src="/reports.js"></script><script defer src="/planning.js"></script><script defer src="/manage.js"></script><script defer src="/app.js"></script></head>
+<title>Asset Tracker</title><link rel="stylesheet" href="/style.css"><script defer src="/languages.js"></script><script defer src="/reports.js"></script><script defer src="/planning.js"></script><script defer src="/manage.js"></script><script defer src="/app.js"></script></head>
 <body>
 <aside>
 <div class="brand"><i data-icon="layers"></i><span>Asset Tracker</span></div>
@@ -23,6 +23,7 @@
 </footer></aside>
 <main>
 <header><h1>Dashboard</h1><small id="mode"></small>
+<select id="language" aria-label="Language"></select>
 <select id="period" aria-label="Period"><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="1">Today</option><option value="month">This month</option><option value="week">This week</option><option value="quarter">This quarter</option><option value="year">This year</option><option value="12m">Last 12 months</option><option value="">All time</option><option value="custom">Custom dates</option></select>
 <select id="currency" aria-label="Currency"><option>EUR</option><option>CNY</option><option>USD</option></select>
 <button id="newCurrency" title="Add currency" aria-label="Add currency" data-icon="plus" disabled></button>

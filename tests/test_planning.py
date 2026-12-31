@@ -37,9 +37,9 @@ class Planning(unittest.TestCase):
         with self.assertRaises(ValueError):
             save("settle",**payment)
         self.assertEqual(snapshot(db,"EUR")["total"],"9900")
-        save("edit",id=1,kind="income",category=1,account=1,when="2024-03-01",value="98",description="Pay")
+        save("edit",id=2,kind="income",category=1,account=1,when="2024-03-01",value="98",description="Pay")
         self.assertEqual(snapshot(db,"EUR",end="2024-03-01")["dues"][0]["actual"],"9800")
-        save("void",id=2)
+        save("void",id=3)
         save("settle",**payment)
         save("stop",key=1,through="2024-03-30")
         self.assertEqual(len(snapshot(db,"EUR")["dues"]),2)

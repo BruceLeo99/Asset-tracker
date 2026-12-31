@@ -35,19 +35,19 @@ class Managed(unittest.TestCase):
             self.save("entry",**self.flow)
         self.assertTrue(self.state()["entries"][0]["possibleDuplicate"])
         with self.assertRaises(ValueError):
-            self.save("bulk",ids=[1,99],field="void")
+            self.save("bulk",ids=[2,99],field="void")
         self.assertEqual(self.state()["total"],"2000")
-        self.save("bulk",ids=[1,2],field="merchant",value="Client")
-        self.assertEqual([e["merchant"] for e in self.state()["entries"]],["Client"]*2)
+        self.save("bulk",ids=[2,3],field="merchant",value="Client")
+        self.assertEqual([e["merchant"] for e in self.state()["entries"] if not e["opening"]],["Client"]*2)
 
     def test_receipt_restore(self):
         receipt=dict(name="work.pdf",content="JVBERi0xLjQ=")
         self.save("entry",**self.flow,receipt=receipt)
         self.save("backup")
         name=self.store.backups()[0]
-        self.save("void",id=1)
+        self.save("void",id=2)
         self.save("restore",name=name)
-        self.assertEqual(self.store.receipt(1),receipt)
+        self.assertEqual(self.store.receipt(2),receipt)
         self.assertFalse(self.state()["undo"])
 
     def test_encrypted_phase_two_upgrade(self):

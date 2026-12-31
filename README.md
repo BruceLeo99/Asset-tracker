@@ -32,20 +32,21 @@ Keep the terminal open. Stop with Ctrl+C. Both ledgers persist independently. De
 
 ## New in beta
 
-See the [beta guide](docs/beta.md) for detailed behavior and limits.
+See the [beta guide](docs/beta.md) for detailed behavior and limits. Read [From command prompt to database](docs/walkthrough.md) to follow the code.
 
-- **Transactions and Categories** support filtering, sorting, duplicate warnings, copies, atomic bulk changes, merchant and location fields, split amounts, receipt attachments and category management. Undo covers the last change during the current session.
-- **Income and Expenses** track expected and actual payments, recurring schedules, gross and net income, averages and growth. Confirm payments to change balances.
+- **Add transaction → Add more transactions** saves each entry separately in one atomic operation. A failed line cancels the entire submission. Undo covers the last change during the current session, including an entire batch.
+- **Income and Expenses** track expected and actual payments, recurring schedules, net income, averages and growth. Confirm payments to change balances.
+- **Language** in the header changes the main interface and is remembered in this browser. English, Simplified Chinese, French, Italian, Spanish, Russian, Hindi, Hungarian, Polish, Dutch and German are available. Ledger data, category names, CSV headers, some guidance and validation messages stay in their original language.
 - **Reports and Settings** add custom dates, monthly savings and tracked net worth, CSV export and browser-local widget preferences. Downloaded receipts and CSV files are outside encrypted storage.
 
 ## Using the ledger
 
-- Select a currency, or use **+** beside the selector to register a unique three-letter code with 0–4 decimal places. Confirm the scale before saving. Currency definitions are permanent. Add an account for each currency you use.
+- Select a currency, or use **+** beside the selector to register a unique three-letter code with 0–4 decimal places. Confirm the scale before saving. Currency definitions are permanent. EUR and USD can each have an independent Savings account. Each new account records **Account opening**, even if the amount is blank or zero.
 - Enter income and spending as positive amounts. Adjustments use signed changes. A blank adjustment description becomes **Balance Adjustment**.
 - Under **Add transaction**, choose Transfer for same-currency accounts or Currency exchange for different currencies. Create both accounts first. Enter positive source and received amounts for exchange. The rate is calculated automatically.
 - **Edit** saves a revision. Removing or editing a movement affects both accounts. Earlier revisions remain in the audit history. Reload stale tabs before saving.
 - **Accounts → Delete** requires a zero current balance and no open plans. If a date filter shows a different balance, the Accounts page also shows the current amount. Under **Deleted accounts**, choose **View history** for all transactions or **Reopen** to use the account again. A deleted name remains reserved. No transaction history is removed.
-- **Dashboard → Transfers and exchanges** shows the amount moved between accounts and the amounts converted from and to the selected currency during the selected period. Scroll each breakdown to see account pairs or conversion totals by currency. Toggle the panel under **Settings**.
+- **Dashboard → Transfers and exchanges** lists individual transfers. Choose **Transaction summary** to see net receipts by account pair for the selected dates. Exchange cards show amounts by currency and direction. Toggle the panel under **Settings**.
 - **Analytics** groups spending by category and income by source. It compares each filtered period with the immediately preceding equal number of days. All time has no comparison. Monthly cash flow counts only the selected days in each active month. Transfers, exchanges and adjustments are excluded. The dashboard shows income and spending alongside balance history.
 
 ## Backup and recovery
@@ -60,7 +61,7 @@ If the live file is unreadable, stop the server. Preserve the damaged file separ
 
 ## Verification
 
-Run `python -B -m unittest discover -s tests -v` on Windows or `/usr/bin/python3 -B -m unittest discover -s tests -v` on Ubuntu. All 33 tests run on Linux, with four Linux-specific tests skipped on Windows. The optional `browser_check.py` uses installed Chrome or Chromium and a disposable encrypted demo and profile. Windows Chrome and both Ubuntu HTTP server modes passed. Full accessibility and responsive visual testing remain open.
+Run `python -B -m unittest discover -s tests -v` on Windows or `/usr/bin/python3 -B -m unittest discover -s tests -v` on Ubuntu. All 37 tests run on Linux, with four Linux-specific tests skipped on Windows. The optional `browser_check.py` uses installed Chrome or Chromium and a disposable encrypted demo and profile. Full accessibility and responsive visual testing remain open.
 
 See [architecture and financial rules](docs/architecture.md), [base schema](schema.sql), [Phase 2 migration](migration.sql) and [milestones](docs/roadmap.md). The original requirements below cover the full product.
 

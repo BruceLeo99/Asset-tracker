@@ -15,7 +15,7 @@ def connect(path):
     return db
 
 
-VERSION = 4
+VERSION = 5
 
 
 def initialize(db, demo=False):

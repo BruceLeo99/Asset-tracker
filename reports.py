@@ -4,16 +4,18 @@ from decimal import Decimal
 
 
 def movements(entries):
-    """Summarize the selected currency without netting opposite directions."""
-    transfers, outgoing, incoming = {}, {}, {}
+    """Keep individual transfers, with a separate net result per unordered account pair."""
+    transfers, net, outgoing, incoming = [], {}, {}, {}
     for row in entries:
         if row["kind"] not in ("transfer", "exchange"):
             continue
         amount = int(row["minor"])
         if row["kind"] == "transfer":
             # The ledger snapshot emits only the source leg of an internal move.
-            pair = (row["account"], row["other"])
-            transfers[pair] = transfers.get(pair, 0) + abs(amount)
+            source, target = row["account"], row["other"]
+            transfers.append(dict(source=source,target=target,amount=str(-amount),day=row["day"]))
+            pair = (min(source,target),max(source,target))
+            net[pair] = net.get(pair,0) + (-amount if source < target else amount)
         else:
             bucket = outgoing if amount < 0 else incoming
             code = row["other_code"]
@@ -25,9 +27,9 @@ def movements(entries):
                     rows=[dict(code=code, local=str(local), foreign=str(foreign))
                           for code, (local, foreign) in sorted(bucket.items())])
 
-    return dict(transfers=dict(total=str(sum(transfers.values())),
-                               rows=[dict(source=a, target=b, amount=str(n))
-                                     for (a, b), n in transfers.items()]),
+    summary = [dict(source=a if n>0 else b, target=b if n>0 else a, amount=str(abs(n)))
+               for (a,b),n in net.items() if n]
+    return dict(transfers=dict(rows=transfers[::-1], summary=summary),
                 outgoing=exchange_group(outgoing), incoming=exchange_group(incoming))
 
 
@@ -43,6 +45,8 @@ def monthly(entries, opening, closing, start, end):
         values = months[row["day"][:7]]
         if kind == "expense":
             values["spending"] -= int(row["minor"])
+        elif kind == "opening":
+            values["adjustment"] += int(row["minor"])
         elif kind != "transfer":
             values[kind] += int(row["minor"])
     result = []

@@ -19,7 +19,7 @@ function settingsPage(){
  return `<article><h2>Dashboard widgets</h2><p>Choose what appears on this browser. Keep at least one widget visible.</p>
  ${Object.entries(widgets).map(([key,title])=>`<label class="choice"><input class="pick" type="checkbox" data-widget="${key}" ${prefs[key]===false?'':'checked'}>${title}</label>`).join('')}
  <button id="resetWidgets">Show all widgets</button></article>
- <article><h2>Preferences</h2><div class="account">Theme<button id="toggleTheme">${localStorage.theme==='dark'?'Use light mode':'Use dark mode'}</button></div>
+ <article><h2>Preferences</h2><div class="account">${tr('Theme')}<button id="toggleTheme">${localStorage.theme==='dark'?'Use light mode':'Use dark mode'}</button></div>
  <label>Default currency<select id="defaultCurrency">${Object.keys(state.currencies).map(c=>`<option ${c===(state.currencies[localStorage.defaultCurrency]!==undefined?localStorage.defaultCurrency:'EUR')?'selected':''}>${c}</option>`).join('')}</select></label>
  <p>Changes are saved on this browser. Financial records and receipts stay in the encrypted ledger. Use Backups for dated recovery copies.</p></article>`;
 }

@@ -80,10 +80,13 @@ def add_entry(db, currency, account, kind, value, when, description="", category
         raise ValueError("Choose a transaction type.")
     key = db.execute("""INSERT INTO transactions(day,kind,description,category,replaces)
                         VALUES(?,?,?,?,?)""", (day(when), kind, label(description), category, replaces)).lastrowid
-    db.executemany("INSERT INTO postings VALUES(?,?,?)", [(key, a, n) for a, n in legs])
+    db.executemany("INSERT INTO postings(tx,account,minor) VALUES(?,?,?)", [(key, a, n) for a, n in legs])
     gross_minor = planning.gross_amount(gross, kind, minor, scale)
     db.execute("UPDATE transactions SET gross=? WHERE id=?", (gross_minor,key))
     if replaces:
+        if gross is None and kind == "income":
+            db.execute("UPDATE transactions SET gross=(SELECT gross FROM transactions WHERE id=?) WHERE id=?",
+                       (replaces,key))
         origin = db.execute("SELECT kind,plan,due FROM transactions WHERE id=?", (replaces,)).fetchone()
         if origin["plan"]:
             if kind!=origin["kind"]:
@@ -104,7 +107,16 @@ def deletion_blocker(balance, open_plan):
 
 def command(db, action, currency, **p):
     require_currency(db, currency)
-    if action in ("plan","settle","stop"):
+    if action == "batch":
+        rows = p["entries"]
+        if not isinstance(rows, list) or not rows:
+            raise ValueError("Enter at least one transaction.")
+        for i, row in enumerate(rows, 1):
+            try:
+                add_entry(db, currency, replaces=None, **row)
+            except ValueError as exc:
+                raise ValueError(f"#{i} · {exc}") from exc
+    elif action in ("plan","settle","stop"):
         planning.manage(db,currency,action,p)
     elif action == "category":
         management.category_change(db, **p)
@@ -122,12 +134,14 @@ def command(db, action, currency, **p):
     elif action == "account":
         name = label(p["name"], 40)
         digits = db.execute("SELECT decimals FROM currencies WHERE code=?", (currency,)).fetchone()[0]
-        opening = amount(p["opening"], True, digits)
+        opening = amount(p.get("opening", "").strip() or "0", True, digits)
         when = day(p["when"])
         key = db.execute("INSERT INTO accounts(name,currency) VALUES(?,?)", (name, currency)).lastrowid
         audit(db, "account", key, "create", name=name, currency=currency)
-        if opening:
-            add_entry(db, currency, key, "adjustment", p["opening"], when, "Opening balance")
+        tx = db.execute("""INSERT INTO transactions(day,kind,description)
+                           VALUES(?,'adjustment','Account opening')""", (when,)).lastrowid
+        db.execute("INSERT INTO postings(tx,account,minor,opening) VALUES(?,?,?,1)", (tx,key,opening))
+        audit(db, "transaction", tx, "create", legs=[(key,opening)], opening=True)
     elif action in ("delete_account", "reopen"):
         key = p["id"]
         balance = sum(r[0] for r in db.execute("""SELECT minor FROM postings JOIN transactions ON tx=id
@@ -180,7 +194,7 @@ def snapshot(db, currency, start="", end=""):
         days = (date.fromisoformat(end) - first).days + 1
         if first.toordinal() > days:
             previous = (first - timedelta(days=days)).isoformat()
-    for row in db.execute("""SELECT t.id,t.day,CAST(t.gross AS TEXT) AS gross,t.plan,t.due,t.merchant,t.location,(SELECT name FROM receipts WHERE tx=t.id) AS receipt,t.description,t.kind,t.category,p.account,p.minor,q.account AS other,q.minor AS counterpart,b.currency AS other_code
+    for row in db.execute("""SELECT t.id,t.day,CAST(t.gross AS TEXT) AS gross,t.plan,t.due,t.merchant,t.location,(SELECT name FROM receipts WHERE tx=t.id) AS receipt,t.description,t.kind,t.category,p.account,p.minor,p.opening,q.account AS other,q.minor AS counterpart,b.currency AS other_code
         FROM transactions t JOIN postings p ON t.id=p.tx JOIN accounts a ON p.account=a.id
         LEFT JOIN postings q ON q.tx=t.id AND q.account<>p.account LEFT JOIN accounts b ON b.id=q.account
         WHERE NOT t.voided AND a.currency=? AND t.day<=? ORDER BY t.day,t.id""", (currency, end)):
@@ -204,6 +218,8 @@ def snapshot(db, currency, start="", end=""):
         if row["kind"] == "transfer" and value > 0:
             continue
         entry = dict(row, minor=str(value))
+        if row["opening"]:
+            entry.update(kind="opening", description="Account opening")
         if row["other"]:
             entry["counterpart"] = str(row["counterpart"])
             if row["kind"] == "exchange":

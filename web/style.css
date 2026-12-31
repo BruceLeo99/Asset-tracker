@@ -115,3 +115,20 @@ nav{flex-shrink:0}
 .removeAccount:disabled{color:var(--muted);opacity:1;cursor:not-allowed;background:var(--bg)}
 #deleted .actions{gap:10px}
 @media(max-width:940px){#movementCards{grid-template-columns:1fr}.account{flex-wrap:wrap}}
+#fields{counter-reset:entry}
+.entryBox{min-width:0;margin:0;padding:0;border:0;counter-increment:entry}
+.entryBox:has(~.entryBox)::before,.entryBox+.entryBox::before{content:"# " counter(entry);color:var(--muted);font-weight:600;display:inline-block;margin-top:12px}
+.entryBox+.entryBox .plain{float:right}
+.entryBox+.entryBox label:first-of-type{clear:both}
+.entryBox+.entryBox{border-top:2px solid var(--line);margin-top:20px;padding-top:10px}
+.entryBox .plain{margin-left:auto;color:var(--red)}
+#addMore{width:100%;margin-top:16px;justify-content:center;color:var(--blue)}
+#summary{font-size:13px;margin:8px 0}
+#summary[aria-pressed=true]{color:var(--green)}
+.opening{color:var(--green)}
+i.exchange{width:52px}
+svg.fx{width:42px;height:24px;fill:currentColor;font:600 15px "Segoe UI",sans-serif}
+.fx path{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+nav button,footer button{height:auto;line-height:1.25;text-align:left}
+header, .heading, .actions{flex-wrap:wrap}
+td .actions{flex-wrap:nowrap}

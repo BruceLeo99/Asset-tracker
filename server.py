@@ -10,6 +10,7 @@ from database import ROOT
 from storage import Store
 
 FILES = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
+         "/languages.js": ("languages.js", "text/javascript"),
          "/reports.js": ("reports.js", "text/javascript"), "/planning.js": ("planning.js", "text/javascript"), "/manage.js": ("manage.js", "text/javascript"), "/app.js": ("app.js", "text/javascript")}
 
 
@@ -39,7 +40,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.command == "POST":
                 size = int(self.headers.get("Content-Length", 0))
                 if not 0 < size <= 3000000 or self.headers.get_content_type() != "application/json":
-                    return self.reply({"error": "Use a receipt under 2 MiB."}, 400)
+                    return self.reply({"error": "Send JSON under 3 MB. Save large receipts in separate requests."}, 400)
                 self.server.store.write(**json.loads(self.rfile.read(size)))
                 result = {"ok": True}
             elif "receipt" in parse_qs(url.query):
