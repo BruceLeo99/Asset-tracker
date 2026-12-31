@@ -25,21 +25,23 @@
 <header><h1>Dashboard</h1><small id="mode"></small>
 <select id="language" aria-label="Language"></select>
 <select id="period" aria-label="Period"><option value="30">Last 30 days</option><option value="7">Last 7 days</option><option value="1">Today</option><option value="month">This month</option><option value="week">This week</option><option value="quarter">This quarter</option><option value="year">This year</option><option value="12m">Last 12 months</option><option value="">All time</option><option value="custom">Custom dates</option></select>
-<select id="currency" aria-label="Currency"><option>EUR</option><option>CNY</option><option>USD</option></select>
+<details id="currencyMenu" class="multiMenu">
+<summary>EUR</summary>
+<div class="menuItems">
+  <div id="currencyChoices"></div>
+  <label hidden>Active currency<select id="currency" aria-label="Active currency"><option>EUR</option></select></label>
+</div>
+</details>
 <button id="newCurrency" title="Add currency" aria-label="Add currency" data-icon="plus" disabled></button>
 <button class="primary" id="quick" data-icon="plus" disabled>Add transaction</button></header>
 <div id="dates" class="tools" hidden><label>From<input type="date" id="fromDate" required></label><label>Through<input type="date" id="toDate" required></label></div>
 <div id="error" role="alert" hidden><span></span> <button id="retry">Retry</button></div>
 <div id="loading">Loading balances…</div>
 <div id="content" hidden>
+<div id="currencyStatus" hidden></div>
 <div id="extra" hidden></div>
 <section id="metrics"></section>
-<div id="overview">
-<article id="trend"><div class="label">Total balance</div><strong id="total"></strong>
-<canvas aria-label="Daily closing balances" tabindex="0"></canvas><output></output></article>
-<article id="accounts"><div class="heading"><h2>Accounts</h2><button class="plain" id="create" data-icon="plus">Add account</button></div>
-<div id="list"></div><div id="deleted"></div></article>
-</div>
+<div id="overview"></div>
 <article id="movements" aria-labelledby="movementTitle" hidden>
   <div class="heading"><h2 id="movementTitle">Transfers and exchanges</h2><small id="movementPeriod"></small></div>
   <div id="movementCards"></div>

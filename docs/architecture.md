@@ -44,7 +44,11 @@ See [base DDL](../schema.sql) and [v2 migration](../migration.sql) for keys and 
 
 ## Financial contract
 
-The dashboard lists transfers individually. The optional summary subtracts opposite directions within each unordered account pair and omits zero results. Exchanges aggregate actual debit and credit by other currency, with incoming and outgoing groups kept separate. The monthly balance report continues to use signed net changes. Deleted accounts remain resolvable. Deletion eligibility uses today's balance even when viewing a historical close.
+One read can request an active currency and additional codes, for example `/api?currency=EUR&compare=USD,JPY`. The store uses one lock, decrypted database, date range and revision token. The active snapshot carries the shared currency scales, account directory and categories. Each additional snapshot in `others` carries its own code, balances, postings, charts, plans and reports. Repeated codes and additional codes removed by undo or restore are ignored. The client formats each amount in its own currency. No combined balance is calculated.
+
+Transaction filters match any checked value within a group and require every nonempty group to match. The client checks both accounts and all allocations. Bulk edits group transaction IDs by currency for validation, deduplicate exchange rows by ID and submit a single command. The server rejects duplicate IDs across groups and rolls back all groups on failure.
+
+The dashboard lists transfers and exchanges individually. The optional transfer summary subtracts opposite directions within each unordered account pair and omits zero results. Exchange summaries aggregate actual debit and credit by other currency, with incoming and outgoing groups kept separate. The monthly balance report continues to use signed net changes. Deleted accounts remain resolvable. Deletion eligibility uses today's balance even when viewing a historical close.
 
 [Schema v5](../phase5.sql) marks opening postings separately so they can be zero. Opening balances appear as adjustments for reconciliation and never count as earnings. The migration recognizes old opening adjustments from the matching creation audit. Older zero openings lack reliable dates, so the migration does not invent them. The batch command creates separate headers in one SQLite transaction. Existing allocations and gross metadata are retained for compatibility.
 

@@ -171,9 +171,19 @@ class Store:
                 raise ValueError("Receipt unavailable.")
             return dict(name=row[0], content=base64.b64encode(row[1]).decode())
 
-    def read(self, **params):
+    def read(self, currency, compare="", **params):
         with self.lock, self.open(self.unlock(self.path.read_bytes())) as db:
-            return dict(snapshot(db, **params), undo=self.undo[1] if self.undo else None,
+            # Use one ledger version and one date boundary for the entire selection.
+            primary = snapshot(db, currency, **params)
+            others = []
+            for code in dict.fromkeys(compare.split(",")):
+                if code == currency or code not in primary["currencies"]:
+                    continue  # A restore or undo may have removed a previously selected code.
+                view = snapshot(db, code, primary["start"], primary["end"])
+                for shared in ("currencies", "categories", "directory"):
+                    del view[shared]
+                others.append(dict(view, code=code))
+            return dict(primary, code=currency, others=others, undo=self.undo[1] if self.undo else None,
                         demo=self.demo, backups=self.backups(), version=self.version,
                         storage="linux" if self.linux else "windows")
 

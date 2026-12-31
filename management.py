@@ -85,6 +85,17 @@ def bulk(db, currency, ids, field, value=""):
     from ledger import audit, command, day, label
     if not ids or field not in ("day","description","merchant","location","void"):
         raise ValueError("Select transactions and an edit.")
+    if isinstance(ids, dict):
+        # A visible exchange can have two legs but only one transaction to edit.
+        seen = set()
+        for code, keys in ids.items():
+            if not isinstance(keys, list) or not all(type(k) is int for k in keys):
+                raise ValueError("Invalid transaction selection.")
+            if len(set(keys)) != len(keys) or seen.intersection(keys):
+                raise ValueError("Select each transaction only once.")
+            seen.update(keys)
+            bulk(db, code, keys, field, value)
+        return
     for key in ids:
         if field == "void":
             command(db, "void", currency, id=key)

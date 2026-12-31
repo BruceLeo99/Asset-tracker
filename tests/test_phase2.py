@@ -37,6 +37,35 @@ class PhaseTwo(unittest.TestCase):
         self.write("void", id=state["entries"][0]["id"])
         self.assertEqual([a["balance"] for a in self.state()["accounts"]], ["12000", "0"])
 
+    def test_simultaneous_currencies(self):
+        self.move("exchange",3,received="765.43")
+        result = self.store.read(currency="EUR", compare="CNY,USD,EUR,CNY,ZZZ",
+                                 start="2024-02-01",end="2024-02-01")
+        views = [result, *result["others"]]
+        self.assertEqual([(v["code"],v["total"]) for v in views],
+                         [("EUR","2000"),("CNY","76543"),("USD","0")])
+        for view in views:
+            self.assertEqual(view["start"],view["end"])
+            self.assertEqual(view["months"][-1]["closing"],view["total"])
+        self.assertEqual(views[1]["entries"][0]["id"],result["entries"][0]["id"])
+        self.assertEqual(views[2]["entries"],[])
+        self.assertEqual(self.state()["others"],[])
+
+    def test_multi_currency_bulk_atomicity(self):
+        self.move("exchange",3,received="765.43")
+        key = self.state()["entries"][0]["id"]
+        self.write("entry","CNY",kind="adjustment",account=3,value="1",when="2024-02-02")
+        other = self.state("CNY")["entries"][0]["id"]
+        before = self.path.read_bytes()
+        for ids in ({"EUR":[key],"CNY":[key]}, {"CNY":[other],"EUR":[999]}):
+            with self.assertRaises(ValueError):
+                self.write("bulk",ids=ids,field="void")
+            self.assertEqual(self.path.read_bytes(),before)
+        self.write("bulk",ids={"EUR":[key],"CNY":[other]},field="void")
+        self.assertEqual((self.state()["total"],self.state("CNY")["total"]),("12000","0"))
+        self.write("undo")
+        self.assertEqual((self.state()["total"],self.state("CNY")["total"]),("2000","76643"))
+
     def test_comparison(self):
         self.write("entry", kind="income", account=1, category=1, value="7.54",
                    description="Salary", when="2024-01-31")

@@ -3,6 +3,9 @@
 const languageCodes=['en','zh','fr','it','es','ru','hi','hu','pl','nl','de'];
 const nativeNames=['English','简体中文','Français','Italiano','Español','Русский','हिन्दी','Magyar','Polski','Nederlands','Deutsch'];
 const translations=new Map(`Dashboard|仪表盘|Tableau de bord|Panoramica|Panel|Обзор|डैशबोर्ड|Áttekintés|Pulpit|Overzicht|Übersicht
+Currencies|货币|Devises|Valute|Monedas|Валюты|मुद्राएँ|Pénznemek|Waluty|Valuta’s|Währungen
+Active currency|当前货币|Devise active|Valuta attiva|Moneda activa|Активная валюта|सक्रिय मुद्रा|Aktív pénznem|Aktywna waluta|Actieve valuta|Aktive Währung
+Only|仅此货币|Uniquement|Solo|Solo|Только|केवल|Csak|Tylko|Alleen|Nur
 Transactions|交易|Transactions|Transazioni|Transacciones|Операции|लेनदेन|Tranzakciók|Transakcje|Transacties|Transaktionen
 Accounts|账户|Comptes|Conti|Cuentas|Счета|खाते|Számlák|Konta|Rekeningen|Konten
 Income|收入|Revenus|Entrate|Ingresos|Доходы|आय|Bevétel|Przychody|Inkomsten|Einnahmen
@@ -191,9 +194,8 @@ function translateLabels(root=document){
  document.documentElement.lang=languagePicker.value;
  languagePicker.setAttribute('aria-label',tr('Language'));
  // Translate only label nodes, never transaction descriptions, account/category names or input data.
- const labels='#extra p,nav span,footer span,h1,main h2,button:not(aside button),label,th,.metric,.stats>div,.label,.amountLabel,.movementCard .note,#mode,#period option,#filters select:not(#accountFilter) option,select[name=kind] option,select[name=frequency] option,select[name=category] option[value=""],select[name=parent] option[value=""],#fields select[name=field] option';
+ const labels='#extra p,nav span,footer span,h1,main h2,button:not(aside button),label,th,.metric,.stats>div,.label,.amountLabel,.movementCard .note,#mode,#period option,#order option,select[name=kind] option,select[name=frequency] option,select[name=category] option[value=""],select[name=parent] option[value=""],#fields select[name=field] option';
  for(const el of root.querySelectorAll(labels)){
-   if(el.matches('#filters option')&&el.value&&['Account','Category'].includes(el.parentElement.getAttribute('aria-label'))) continue;
    if(el.tagName==='OPTION'&&!el.hasAttribute('value')) el.value=el.textContent;
    for(const node of el.childNodes){
      if(node.nodeType!==Node.TEXT_NODE) continue;
@@ -209,10 +211,14 @@ function translateLabels(root=document){
    button.title=button.querySelector('span').textContent;
    button.setAttribute('aria-label',button.title);
  }
- const search=root.querySelector('#filters input');
- if(search) search.placeholder=tr('Search');
+ const search=root.querySelector('#query');
+ if(search){
+   search.placeholder=tr('Search');
+   search.setAttribute('aria-label',tr('Search'));
+ }
 }
 languagePicker.onchange=()=>{
  localStorage.language=languagePicker.value;
+ if(state) currencyMenu();
  render();
 };

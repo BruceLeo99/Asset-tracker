@@ -37,7 +37,7 @@ sequenceDiagram
 2. The main block parses flags, checks SQLite features, selects a file, and binds a server to the local computer. [storage.py](../storage.py) creates a Store for the selected ledger. The Store object retains the path, a lock, a revision token and an optional encrypted undo snapshot. A database connection lasts for a single operation.
 3. For a new store, [database.py](../database.py) creates tables, inserts the default [categories](../categories.json), and applies migrations in order. Demo mode also calls `seed` once. For an older store the app backs up the old image before upgrading. The `--migrate-only` flag performs startup checks and exits.
 4. The server waits for requests. The browser asks for [index.html](../web/index.html). Its stylesheet and deferred scripts trigger additional requests. The explicit FILES list in server.py prevents the web server from serving arbitrary project files.
-5. The last deferred script, [app.js](../web/app.js), calls `boot()`, then `load()`. It requests JSON for the current currency and dates. `Handler.handle_app` checks the request and hands it to `Store.read`. The Store decrypts the saved bytes, loads them into SQLite and calls `ledger.snapshot`. The browser receives a plain data object and draws the interface with `render()`.
+5. The last deferred script, [app.js](../web/app.js), calls `boot()`, then `load()`. It requests JSON for the selected currencies and dates. For example, `currency=EUR&compare=USD,JPY` asks for EUR first, then USD and JPY. `Handler.handle_app` checks the request and hands it to `Store.read`. The Store decrypts the saved bytes once, loads them into SQLite and calls `ledger.snapshot` for each currency. The browser receives one data object. Its `views()` helper gives `render()` the separate currency sections to draw.
 
 ## 2. Read the files by responsibility
 
@@ -57,7 +57,7 @@ sequenceDiagram
 | [ledger.py](../ledger.py) | Parses amounts, checks accounts, posts transactions, records audit events and computes balances. |
 | [management.py](../management.py) | Category changes, receipt checks, allocations, bulk updates and duplicate indicators. |
 | [planning.py](../planning.py) | Calendar rules, expectations, confirmed payments and averages. |
-| [reports.py](../reports.py) | Monthly reconciliation, transfer summaries and exchange totals. |
+| [reports.py](../reports.py) | Monthly reconciliation, dated movements, net transfers by account pair and exchange summaries by direction. |
 | [tests/](../tests/) and [browser_check.py](../browser_check.py) | Executable examples using disposable data. These files only run when you launch the tests. |
 
 README, docs, brand.md and .gitignore are project documentation or Git configuration. They do not execute when you start the server.

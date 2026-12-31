@@ -53,12 +53,32 @@ class Reports(unittest.TestCase):
         self.assertNotIn("total",movements["transfers"])
         self.assertEqual([r["amount"] for r in movements["transfers"]["rows"]],["500","700","3000"])
         self.assertEqual(movements["transfers"]["summary"],[dict(source=1,target=2,amount="3200")])
-        self.assertEqual(movements["outgoing"]["rows"],[dict(code="USD",local="3000",foreign="3750")])
-        self.assertEqual(movements["incoming"]["rows"],[dict(code="USD",local="400",foreign="500")])
+        self.assertNotIn("total", movements["outgoing"])
+        self.assertNotIn("total", movements["incoming"])
+        self.assertEqual(movements["outgoing"]["rows"],[
+            dict(code="USD",local="1000",foreign="1250",source=1,target=3,day="2024-03-02"),
+            dict(code="USD",local="2000",foreign="2500",source=1,target=3,day="2024-03-01")])
+        self.assertEqual(movements["incoming"]["rows"],[
+            dict(code="USD",local="400",foreign="500",source=3,target=1,day="2024-03-02")])
+        self.assertEqual(movements["outgoing"]["summary"],[dict(code="USD",local="3000",foreign="3750")])
+        self.assertEqual(movements["incoming"]["summary"],[dict(code="USD",local="400",foreign="500")])
         selected=snapshot(self.db,"USD","2024-03-01","2024-03-01")["movements"]
-        self.assertEqual(selected["incoming"]["rows"],[dict(code="EUR",local="2500",foreign="2000")])
-        self.assertEqual(selected["outgoing"]["total"],"0")
+        self.assertEqual(selected["incoming"]["summary"],[dict(code="EUR",local="2500",foreign="2000")])
+        self.assertEqual(selected["outgoing"],dict(rows=[],summary=[]))
         self.assertEqual(selected["transfers"]["rows"],[])
+
+    def test_exchange_summary_keeps_pairs_and_precision_separate(self):
+        command(self.db,"currency","EUR",code="JPY",decimals=0)
+        command(self.db,"account","JPY",name="Cash",when="2024-01-01")
+        command(self.db,"entry","EUR",account=1,target=4,kind="exchange",
+                when="2024-03-02",value="10.05",received="1600")
+        outgoing=snapshot(self.db,"EUR")["movements"]["outgoing"]
+        self.assertEqual(outgoing["summary"],[dict(code="JPY",local="1005",foreign="1600"),
+                                              dict(code="USD",local="2000",foreign="2500")])
+        command(self.db,"void","JPY",id=snapshot(self.db,"JPY")["entries"][0]["id"])
+        remaining=snapshot(self.db,"EUR")["movements"]["outgoing"]
+        self.assertEqual(remaining["rows"],outgoing["rows"][1:])
+        self.assertEqual(remaining["summary"],outgoing["summary"][1:])
 
     def test_deletion_uses_current_balance_and_keeps_history(self):
         bank=snapshot(self.db,"EUR",end="2024-01-01")["accounts"][1]

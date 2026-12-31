@@ -97,18 +97,119 @@ function meta(t){
  if(t.receipt) info.push(`<button class="plain" data-receipt="${t.id}">Receipt</button>`);
  return info.length?'<br><small>'+info.join(' · ')+'</small>':'';
 }
+function selectedValues(menu){
+ return new Set(Array.from(menu.querySelectorAll('input:checked'),item=>item.value));
+}
+
+function positionMenu(menu){
+ if(!menu.open) return;
+ const list=menu.querySelector('.menuItems');
+ const rect=menu.getBoundingClientRect();
+ const right=Math.min(document.documentElement.clientWidth,document.body.clientWidth)-12;
+ list.style.left=Math.min(0,right-rect.left-list.offsetWidth)+'px';
+ list.classList.toggle('above',rect.bottom+list.offsetHeight+12>innerHeight&&rect.top>innerHeight-rect.bottom);
+}
+document.addEventListener('toggle',event=>{
+ if(event.target.matches('.multiMenu')) positionMenu(event.target);
+},true);
+window.addEventListener('resize',()=>document.querySelectorAll('.multiMenu[open]').forEach(positionMenu));
+
+function updateFilter(menu){
+ const choices=Array.from(menu.querySelectorAll('input:checked'));
+ const summary=menu.querySelector('summary');
+ summary.querySelector('span').textContent=choices.length===0?menu.dataset.all:
+   choices.length===1?choices[0].parentElement.textContent:menu.dataset.label+' · '+choices.length;
+ summary.setAttribute('aria-label',menu.dataset.label+' · '+summary.textContent);
+ summary.title=choices.map(item=>item.parentElement.textContent).join(', ')||menu.dataset.all;
+ menu.classList.toggle('hasChoices',choices.length>0);
+ menu.querySelector('button').setAttribute('aria-pressed',String(!choices.length));
+ positionMenu(menu);
+}
+
+function filterMenu(id,label,all,items,selection){
+ const menu=document.createElement('details');
+ menu.className='multiMenu';
+ menu.id=id;
+ menu.dataset.all=tr(all);
+ menu.dataset.label=tr(label);
+ menu.innerHTML='<summary><span></span></summary><div class="menuItems"><button type="button"></button></div>';
+ const list=menu.querySelector('.menuItems');
+ const clear=list.querySelector('button');
+ clear.textContent=tr(all);
+ clear.onclick=()=>{
+   for(const input of list.querySelectorAll('input')) input.checked=false;
+   updateFilter(menu);
+   renderRows();
+ };
+ for(const {id,name} of items){
+   const option=document.createElement('label');
+   const input=document.createElement('input');
+   input.type='checkbox';
+   input.value=id;
+   input.checked=selection?.has(String(id))||false;
+   const text=document.createElement('span');
+   text.textContent=name;
+   option.append(input,text);
+   list.append(option);
+ }
+ menu.onchange=()=>{
+   updateFilter(menu);
+   renderRows();
+ };
+ updateFilter(menu);
+ return menu;
+}
+
+document.addEventListener('click',event=>{
+ for(const menu of document.querySelectorAll('.multiMenu[open]')){
+   if(!menu.contains(event.target)) menu.open=false;
+ }
+});
+document.addEventListener('keydown',event=>{
+ if(event.key!=='Escape') return;
+ const menu=event.target.closest('.multiMenu[open]');
+ if(menu){
+   menu.open=false;
+   menu.querySelector('summary').focus();
+ }
+});
+
 function filterTools(){
- $('#filters').innerHTML=`<input type="search" aria-label="Search" placeholder="Description, merchant, location">
- <select aria-label="Type"><option value="">All types</option><option>income</option><option>expense</option><option>opening</option><option>adjustment</option><option>transfer</option><option>exchange</option></select>
- <select id="accountFilter" aria-label="Account"><option value="">All accounts</option>${options(state.directory.filter(a=>a.currency===currency.value).map(a=>({...a,name:a.name+(a.deleted?' (deleted)':'')})))}</select>
- <select aria-label="Category"><option value="">All categories</option>${options(state.categories)}</select>
- <select aria-label="Order"><option>Newest</option><option>Oldest</option><option>Largest</option><option>Smallest</option></select>
+ const filters=$('#filters');
+ const codes=views().map(view=>view.code);
+ const retain=filters.dataset.currency?.split(',').some(code=>codes.includes(code));
+ const previous=id=>retain?selectedValues($('#'+id)):null;
+ const names={income:'Income',expense:'Expenses',opening:'Account opening',adjustment:'Balance adjustment',transfer:'Transfer',exchange:'Currency exchange'};
+ const types=Object.entries(names).map(([id,label])=>({id,name:tr(label)}));
+ const accounts=state.directory.filter(a=>codes.includes(a.currency))
+   .map(a=>({id:a.id,name:(codes.length>1?a.currency+' · ':'')+a.name+(a.deleted?' (deleted)':'')}));
+ const categories=state.categories.map(c=>({id:c.id,name:tr(names[c.kind])+' · '+c.name}));
+ const menus=[
+   filterMenu('typeFilter','Type','All types',types,previous('typeFilter')),
+   filterMenu('accountFilter','Account','All accounts',accounts,previous('accountFilter')),
+   filterMenu('categoryFilter','Category','All categories',categories,previous('categoryFilter'))
+ ];
+ const query=retain?$('#query').value:'';
+ const order=retain?$('#order').value:'Newest';
+ filters.dataset.currency=codes.join(',');
+ filters.innerHTML=`<input id="query" type="search" aria-label="Search" placeholder="Description, merchant, location">
+ <select id="order" aria-label="Order"><option>Newest</option><option>Oldest</option><option>Largest</option><option>Smallest</option></select>
  <button id="bulk">Edit selected</button>`;
- $('#filters').oninput=()=>renderRows();
+ $('#order').before(...menus);
+ $('#query').value=query;
+ $('#order').value=order;
+ $('#query').oninput=$('#order').onchange=()=>renderRows();
  $('#bulk').onclick=()=>{
-   const ids=Array.from(document.querySelectorAll('#rows :checked'),el=>Number(el.value));
-   if(!ids.length) return alert('Select transactions first.');
-   operation('Edit '+ids.length+' transactions','bulk','<label>Change<select name="field"><option>description</option><option>day</option><option>merchant</option><option>location</option><option value="void">Remove transactions</option></select></label><label>New value<input name="value" required></label>',{ids});
+   const ids={}, seen=new Set();
+   for(const box of document.querySelectorAll('#rows .pick:checked')){
+     if(seen.has(box.value)) continue;
+     seen.add(box.value);
+     const {code}=viewFor(box);
+     (ids[code]??=[]).push(Number(box.value));
+   }
+   if(!seen.size) return alert('Select transactions first.');
+   const title=seen.size===1?'Edit transaction':'Edit '+seen.size+' transactions';
+   operation(title,'bulk','<label>Change<select name="field"><option>description</option><option>day</option><option>merchant</option><option>location</option><option value="void">Remove transactions</option></select></label><label>New value<input name="value" required></label>',{ids});
    const f=form.elements;
    f.field.onchange=()=>{
      f.value.type=f.field.value==='day'?'date':'text';
@@ -116,10 +217,16 @@ function filterTools(){
    };
  };
 }
-function filtered(){
- const [query,kind,account,category,sort]=Array.from(document.querySelectorAll('#filters input,#filters select'),el=>el.value);
- const rows=state.entries.filter(t=>(!kind||t.kind===kind)&&(!account||[t.account,t.other].includes(+account))&&
-   (!category||t.parts.some(p=>p.category===+category))&&[t.description,t.merchant,t.location].join(' ').toLowerCase().includes(query.toLowerCase()));
+function filtered(entries){
+ const query=$('#query').value.trim().toLowerCase(), sort=$('#order').value;
+ const types=selectedValues($('#typeFilter'));
+ const accounts=selectedValues($('#accountFilter'));
+ const categories=selectedValues($('#categoryFilter'));
+ const rows=entries.filter(t=>
+   (!types.size||types.has(t.kind))&&
+   (!accounts.size||accounts.has(String(t.account))||accounts.has(String(t.other)))&&
+   (!categories.size||t.parts.some(p=>categories.has(String(p.category))))&&
+   [t.description,t.merchant,t.location].join(' ').toLowerCase().includes(query));
  if(sort==='Oldest') rows.reverse();
  const magnitude=t=>BigInt(t.minor.replace('-',''));
  if(['Largest','Smallest'].includes(sort)) rows.sort((a,b)=>magnitude(a)===magnitude(b)?0:(magnitude(a)>magnitude(b)?1:-1)*(sort==='Largest'?-1:1));

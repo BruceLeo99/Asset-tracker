@@ -1,8 +1,18 @@
 # Beta user guide
 
+## Viewing several currencies
+
+Open the currency code in the header. Check currencies to display them together, or choose **Only** beside a code to show just that one. At least one stays selected. With several checked, **Active currency** controls the header's **Add account** or **Add transaction** button. The active currency appears first. The selection follows you between pages. Reloading starts with the default currency in Settings.
+
+Each currency uses its own precision, account balances, chart, history, plans, analytics and monthly CSV. The date range applies to all of them. Categories, Settings and Backups are shared and display separate currency totals above their controls. Restoring a backup still replaces the entire ledger.
+
+**Between accounts**, **Converted from** and **Converted to** list the newest movements first. Each card has its own **Transaction summary** button. Transfers between the same two accounts offset one another. Exchanges show actual amounts sent and received per currency pair in each direction. For example, sending €100 for $110 and €50 for $54 gives €150 → $164 in Converted from EUR. A later USD → EUR exchange appears separately in Converted to EUR.
+
 ## Phase 3 · Ledger management
 
-Use Transactions to search descriptions, merchants and locations. Combine type, account and category filters. Amount sorting uses magnitude. Check rows and choose Edit selected to change a common date, description, merchant or location, or remove all selected records atomically. Individual edits create revisions. Bulk field edits log before and after values. Copy makes an editable new entry dated today without the receipt. Possible duplicate flags mean the same day, type, account, signed amount and counterparty account appear again in the current selection.
+Use Transactions to search descriptions, merchants and locations. Check several options in any filter. For example, selecting two accounts and Groceries shows grocery transactions in either account. Account matching includes both ends of a transfer or exchange. Category matching includes any allocation in a split. The **All** option clears that filter. Search, filters and sorting apply to each currency's table. Amount sorting uses magnitude within that currency. The balance, income and spending cards reflect the full date range even when you narrow the list.
+
+Check rows and choose Edit selected to change a common date, description, merchant or location, or remove all selected records atomically. An exchange appears in both currency tables when both are visible. Checking either row selects the same transaction, so it is edited once. Individual edits create revisions. Bulk field edits log before and after values. Copy makes an editable new entry dated today without the receipt. Possible duplicate flags mean the same day, type, account, signed amount and counterparty account appear again in the current selection.
 
 Use Add more transactions to append a complete entry with its own amount, type, account, date and optional receipt. Save once. Each receives its own ID and can be edited or removed individually. Undo reverses the batch. Older split entries retain their allocations when edited. Attach one PDF, JPEG or PNG up to 2 MiB per revision. Total JSON request size including encoded files is capped at 3 MB. Downloads leave the encrypted store. The signature check does not scan for malware.
 

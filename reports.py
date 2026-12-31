@@ -4,8 +4,8 @@ from decimal import Decimal
 
 
 def movements(entries):
-    """Keep individual transfers, with a separate net result per unordered account pair."""
-    transfers, net, outgoing, incoming = [], {}, {}, {}
+    """Keep dated movements and summarize transfers by pair and FX by direction."""
+    transfers, net, outgoing, incoming = [], {}, [], []
     for row in entries:
         if row["kind"] not in ("transfer", "exchange"):
             continue
@@ -17,15 +17,22 @@ def movements(entries):
             pair = (min(source,target),max(source,target))
             net[pair] = net.get(pair,0) + (-amount if source < target else amount)
         else:
+            source, target = row["account"], row["other"]
+            if amount > 0:
+                source, target = target, source
             bucket = outgoing if amount < 0 else incoming
-            code = row["other_code"]
-            local, foreign = bucket.get(code, (0, 0))
-            bucket[code] = local + abs(amount), foreign + abs(int(row["counterpart"]))
+            bucket.append(dict(source=source, target=target, day=row["day"],
+                               code=row["other_code"], local=str(abs(amount)),
+                               foreign=str(abs(int(row["counterpart"])))))
 
-    def exchange_group(bucket):
-        return dict(total=str(sum(local for local, _ in bucket.values())),
-                    rows=[dict(code=code, local=str(local), foreign=str(foreign))
-                          for code, (local, foreign) in sorted(bucket.items())])
+    def exchange_group(rows):
+        totals = {}
+        for row in rows:
+            local, foreign = totals.get(row["code"], (0, 0))
+            totals[row["code"]] = local + int(row["local"]), foreign + int(row["foreign"])
+        return dict(rows=rows[::-1],
+                    summary=[dict(code=code, local=str(local), foreign=str(foreign))
+                             for code, (local, foreign) in sorted(totals.items())])
 
     summary = [dict(source=a if n>0 else b, target=b if n>0 else a, amount=str(abs(n)))
                for (a,b),n in net.items() if n]
