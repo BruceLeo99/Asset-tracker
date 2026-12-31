@@ -94,6 +94,14 @@ def add_entry(db, currency, account, kind, value, when, description="", category
     return key
 
 
+def deletion_blocker(balance, open_plan):
+    if balance:
+        return "Transfer or adjust the current balance to zero before deleting."
+    if open_plan:
+        return "End open plans in Income or Expenses before deleting."
+    return ""
+
+
 def command(db, action, currency, **p):
     require_currency(db, currency)
     if action in ("plan","settle","stop"):
@@ -124,10 +132,10 @@ def command(db, action, currency, **p):
         key = p["id"]
         balance = sum(r[0] for r in db.execute("""SELECT minor FROM postings JOIN transactions ON tx=id
             WHERE account=? AND NOT voided""", (key,)))
-        if action=="delete_account" and db.execute("SELECT 1 FROM plans WHERE account=? AND through IS NULL", (key,)).fetchone():
-            raise ValueError("End plans for this account before deleting it.")
-        if balance:
-            raise ValueError("Move or adjust the remaining balance to zero before deleting.")
+        open_plan = db.execute("SELECT 1 FROM plans WHERE account=? AND through IS NULL", (key,)).fetchone()
+        blocker = deletion_blocker(balance, action == "delete_account" and open_plan)
+        if blocker:
+            raise ValueError(blocker)
         deleted = int(action == "delete_account")
         if not db.execute("UPDATE accounts SET deleted=? WHERE id=? AND currency=? AND deleted<>?",
                           (deleted, key, currency, deleted)).rowcount:
@@ -206,9 +214,19 @@ def snapshot(db, currency, start="", end=""):
         entries.append(entry)
     management.decorate(db, entries)
     history[end] = str(total)
+    current = balances.copy()
+    if end < date.today().isoformat():
+        for account, minor in db.execute("""SELECT p.account,p.minor FROM postings p
+                JOIN transactions t ON t.id=p.tx JOIN accounts a ON a.id=p.account
+                WHERE NOT t.voided AND a.currency=? AND t.day>?""", (currency,end)):
+            current[account] += minor
+    open_plans = {r[0] for r in db.execute("SELECT account FROM plans WHERE through IS NULL")}
     for key in accounts:
         accounts[key]["balance"] = str(balances[key])
+        accounts[key]["current"] = str(current[key])
+        accounts[key]["deleteBlocker"] = deletion_blocker(current[key], key in open_plans)
     return dict(months=reports.monthly(entries,opening,total,start,end),start=start,end=end,
+                movements=reports.movements(entries),
                 **planning.expectations(db,currency,start,end), averages=planning.averages(entries,start,end), currencies=currencies, directory=directory,
                 comparison=dict(start=previous, end=(first-timedelta(days=1)).isoformat(),
                                 income=str(previous_income), expense=str(previous_spending)) if previous else None,

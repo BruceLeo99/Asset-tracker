@@ -44,6 +44,8 @@ See [base DDL](../schema.sql) and [v2 migration](../migration.sql) for keys and 
 
 ## Financial contract
 
+The dashboard uses gross movement totals for the selected period. Each transfer contributes its source amount once, grouped by ordered account pair. A return transfer counts as another movement. Exchanges aggregate the actual debit and credit per other currency, with incoming and outgoing groups kept separate. The monthly balance report continues to use signed net changes. Deleted account IDs remain resolvable in both views. Deletion eligibility always uses today's ledger balance even when viewing a historical close.
+
 - EUR, CNY and USD initially have two decimals. Parse plain decimal strings, reject excess digits, zero transactions, ambiguous separators and exponents. Allow 12 whole digits and the registered 0–4 fractional digits. Store integer minor units, sum in Python integers, serialize as strings and display via BigInt. Only chart coordinates use approximate values. Currency codes are user-defined and immutable.
 - Opening balance is a dated adjustment. Negative balances are allowed. Income is net cash received, positive. Expenses are entered positive, posted negative. Adjustments accept either sign. A void excludes all legs from every report, including historical reports.
 - Balance through day D = sum of all active postings through D. Total = sum of those accounts in the selected currency. Each chart point is a closing balance, carrying forward prior days. Period income and spending count only their own kinds, spending as positive magnitude. Savings = income less spending. Savings rate is undefined for zero income. No future actuals. Local calendar boundaries are inclusive, weeks begin Monday. Rolling N days includes today.

@@ -1,4 +1,4 @@
-const widgets={income:'Income',expense:'Spending',trend:'Balance history',accounts:'Accounts',transactions:'Recent transactions'};
+const widgets={income:'Income',expense:'Spending',trend:'Balance history',accounts:'Accounts',movements:'Transfers and exchanges',transactions:'Recent transactions'};
 function preferences(){
  return JSON.parse(localStorage.getItem('widgets')||'{}');
 }
@@ -8,7 +8,7 @@ function applyWidgets(){
  for(const key of ['income','expense']){
    $('#metrics .'+key).closest('article').hidden=!visible(key);
  }
- for(const key of ['trend','accounts','transactions']) $('#'+key).hidden=!visible(key);
+ for(const key of ['trend','accounts','movements','transactions']) $('#'+key).hidden=!visible(key);
  $('#metrics').hidden=!visible('income')&&!visible('expense');
  $('#metrics').classList.toggle('single',!visible('income')||!visible('expense'));
  $('#overview').hidden=!visible('accounts')&&!visible('trend');

@@ -102,7 +102,7 @@ function meta(t){
 function filterTools(){
  $('#filters').innerHTML=`<input type="search" aria-label="Search" placeholder="Description, merchant, location">
  <select aria-label="Type"><option value="">All types</option><option>income</option><option>expense</option><option>adjustment</option><option>transfer</option><option>exchange</option></select>
- <select aria-label="Account"><option value="">All accounts</option>${options(state.directory.filter(a=>a.currency===currency.value))}</select>
+ <select id="accountFilter" aria-label="Account"><option value="">All accounts</option>${options(state.directory.filter(a=>a.currency===currency.value).map(a=>({...a,name:a.name+(a.deleted?' (deleted)':'')})))}</select>
  <select aria-label="Category"><option value="">All categories</option>${options(state.categories)}</select>
  <select aria-label="Order"><option>Newest</option><option>Oldest</option><option>Largest</option><option>Smallest</option></select>
  <button id="bulk">Edit selected</button>`;

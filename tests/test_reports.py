@@ -39,3 +39,49 @@ class Reports(unittest.TestCase):
         row=snapshot(self.db,"EUR","2024-02-29","2024-02-29")["months"][0]
         self.assertEqual(row["opening"],row["closing"])
         self.assertEqual(row["savings"],"0")
+
+    def test_movements_by_direction_and_currency(self):
+        for code,source,target,amount,received in [
+                ("EUR",1,3,"10","12.50"), ("USD",3,1,"5","4")]:
+            command(self.db,"entry",code,kind="exchange",account=source,target=target,
+                    when="2024-03-02",value=amount,received=received)
+        command(self.db,"entry","EUR",kind="transfer",account=1,target=2,
+                when="2024-03-02",value="7")
+        command(self.db,"entry","EUR",kind="transfer",account=2,target=1,
+                when="2024-03-02",value="5")
+        movements=snapshot(self.db,"EUR")["movements"]
+        self.assertEqual(movements["transfers"]["total"],"4200")
+        self.assertEqual(movements["transfers"]["rows"],[
+            dict(source=1,target=2,amount="3700"),dict(source=2,target=1,amount="500")])
+        self.assertEqual(movements["outgoing"]["rows"],[dict(code="USD",local="3000",foreign="3750")])
+        self.assertEqual(movements["incoming"]["rows"],[dict(code="USD",local="400",foreign="500")])
+        selected=snapshot(self.db,"USD","2024-03-01","2024-03-01")["movements"]
+        self.assertEqual(selected["incoming"]["rows"],[dict(code="EUR",local="2500",foreign="2000")])
+        self.assertEqual(selected["outgoing"]["total"],"0")
+        self.assertEqual(selected["transfers"]["total"],"0")
+
+    def test_deletion_uses_current_balance_and_keeps_history(self):
+        bank=snapshot(self.db,"EUR",end="2024-01-01")["accounts"][1]
+        self.assertEqual((bank["balance"],bank["current"]),("0","3000"))
+        self.assertTrue(bank["deleteBlocker"])
+        with self.assertRaises(ValueError):
+            command(self.db,"delete_account","EUR",id=2)
+        command(self.db,"entry","EUR",kind="transfer",account=2,target=1,
+                when="2024-03-04",value="30")
+        command(self.db,"delete_account","EUR",id=2)
+        current=snapshot(self.db,"EUR")
+        self.assertEqual(len(current["accounts"]),1)
+        self.assertTrue(current["directory"][1]["deleted"])
+        self.assertEqual(current["movements"]["transfers"]["total"],"6000")
+        self.assertEqual(len([t for t in current["entries"] if t["kind"]=="transfer"]),2)
+        self.assertEqual(snapshot(self.db,"EUR",end="2024-02-01")["accounts"][1]["balance"],"3000")
+
+    def test_negative_balance_and_voided_transfer(self):
+        command(self.db,"entry","EUR",kind="transfer",account=2,target=1,
+                when="2024-03-04",value="30.01")
+        state=snapshot(self.db,"EUR")
+        self.assertTrue(state["accounts"][1]["deleteBlocker"])
+        with self.assertRaises(ValueError):
+            command(self.db,"delete_account","EUR",id=2)
+        command(self.db,"void","EUR",id=state["entries"][0]["id"])
+        self.assertEqual(snapshot(self.db,"EUR")["movements"]["transfers"]["total"],"3000")

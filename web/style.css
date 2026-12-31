@@ -99,3 +99,19 @@ nav button{min-height:40px;height:40px;margin-bottom:2px}
 #extra .analysis article{display:block}
 nav{flex-shrink:0}
 @media(max-width:760px){aside{overflow-x:auto}nav{width:max-content}}
+#movements{margin-bottom:var(--gap)}
+#movements .heading{flex-wrap:wrap}
+#movementCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
+.movementCard{min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow-wrap:anywhere}
+.movementCard i{height:28px;width:28px;border-radius:8px}
+.movementCard strong{font-size:22px;letter-spacing:-.03em}
+.movementCard ul,.movementCard .note{border-top:1px solid var(--line);padding:0;margin:12px 0 0;font-size:13px}
+.movementCard ul{list-style:none;overflow-y:auto;max-height:132px;scrollbar-width:thin}
+.movementCard li{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:8px 4px 8px 0}
+.movementCard li+li{border-top:1px solid var(--line)}
+.movementCard b,.account b{text-align:right;font-weight:600}
+.movementCard .note{padding-top:12px}
+.removeAccount{color:var(--red);gap:6px}
+.removeAccount:disabled{color:var(--muted);opacity:1;cursor:not-allowed;background:var(--bg)}
+#deleted .actions{gap:10px}
+@media(max-width:940px){#movementCards{grid-template-columns:1fr}.account{flex-wrap:wrap}}

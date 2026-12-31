@@ -82,9 +82,51 @@ function movement(t){
  const [from,to,debit,credit]=legs(t);
  const a=findAccount(from), b=findAccount(to);
  const rate=t.rate?' · 1 '+a.currency+' = '+t.rate+' '+b.currency:'';
- return escapeText(a.name)+' '+money(-BigInt(debit),a.currency)+' → '+escapeText(b.name)+' '+money(credit,b.currency)+rate;
+ return accountName(a)+' '+money(-BigInt(debit),a.currency)+' → '+accountName(b)+' '+money(credit,b.currency)+rate;
 }
 const findAccount=id=>state.directory.find(a=>a.id===Number(id));
+const accountName=a=>escapeText(a.name)+(a.deleted?' (deleted)':'');
+
+function renderMovements(){
+ const code=currency.value;
+ $('#movementPeriod').textContent=code+' · '+(state.start?state.start+' – '+state.end:'All time');
+ const groups=[
+   ['transfers','Between accounts','transfer','No internal transfers'],
+   ['outgoing','Converted from '+code,'exchange','No outgoing exchanges'],
+   ['incoming','Converted to '+code,'exchange','No incoming exchanges']
+ ];
+ $('#movementCards').innerHTML=groups.map(([key,title,kind,empty])=>{
+   const {total,rows}=state.movements[key];
+   const lines=rows.map(row=>{
+     if(key==='transfers'){
+       return `<li><span>${accountName(findAccount(row.source))} → ${accountName(findAccount(row.target))}</span><b>${money(row.amount)}</b></li>`;
+     }
+     const local=money(row.local,code);
+     const foreign=money(row.foreign,row.code);
+     const outgoing=key==='outgoing';
+     return `<li><span>${outgoing?'To':'From'} ${row.code}</span><b>${outgoing?local:foreign} → ${outgoing?foreign:local}</b></li>`;
+   }).join('');
+   return `<div class="movementCard" data-group="${key}">
+     <div class="metric"><i class="${kind}">${icon(kind)}</i>${title}</div>
+     <strong>${money(total)}</strong>
+     ${lines?`<ul tabindex="0" aria-label="${title} breakdown">${lines}</ul>`:`<div class="note">${empty}</div>`}
+   </div>`;
+ }).join('');
+}
+
+function renderAccounts(manage){
+ const active=state.accounts.filter(a=>!manage||!a.deleted);
+ $('#list').innerHTML=active.map(a=>{
+   const changed=manage&&a.current!==a.balance;
+   const note=manage&&a.deleteBlocker?`<br><small>${escapeText(a.deleteBlocker)}</small>`:'';
+   const amount=changed?`<div>Now · ${money(a.current)}</div><small>${state.end} · ${money(a.balance)}</small>`:money(a.balance);
+   const remove=manage?`<button class="removeAccount" data-delete="${a.id}" ${a.deleteBlocker?'disabled':''}>${icon('trash')}Delete</button>`:'';
+   return `<div class="account"><i class="adjustment">${icon('wallet')}</i><div>${accountName(a)}${note}</div><b>${amount}</b>${remove}</div>`;
+ }).join('') || '<div class="empty">No active '+currency.value+' accounts. Add an account to start tracking balances.</div>';
+ const deleted=state.directory.filter(a=>a.deleted&&a.currency===currency.value);
+ $('#deleted').innerHTML=manage&&deleted.length?`<details><summary>Deleted accounts (${deleted.length})</summary>${deleted.map(a=>`<div class="account">${escapeText(a.name)}<div class="actions"><button data-reopen="${a.id}">Reopen</button><button class="plain" data-history="${a.id}">View history →</button></div></div>`).join('')}</details>`:'';
+}
+
 function render(){
  const home=page==='Dashboard', accounts=page==='Accounts', extra=['Backups','Analytics','Categories','Income','Expenses','Settings','Reports'].includes(page);
  $('h1').textContent=page;
@@ -96,6 +138,7 @@ function render(){
  $('#metrics').hidden=$('#trend').hidden=$('#all').hidden=!home;
  $('#overview').hidden=!home&&!accounts;
  $('#transactions').hidden=accounts||extra;
+ $('#movements').hidden=!home;
  $('#overview').classList.toggle('full',accounts);
  $('#accounts').hidden=false;
  $('#create').hidden=accounts;
@@ -115,9 +158,8 @@ function render(){
  $('#metrics').innerHTML=[['income','Income'],['expense','Spending']].map(([key,title])=>
    `<article><div class="metric"><i class="${key}">${icon(key)}</i>${title}</div><strong>${money(key==='expense'?state.spending:state[key])}</strong></article>`).join('');
  $('#total').textContent=money(state.total);
- $('#list').innerHTML=state.accounts.map(a=>`<div class="account"><i class="adjustment">${icon('wallet')}</i>${escapeText(a.name)}<b>${money(a.balance)}</b>${accounts?`<button class="plain" data-delete="${a.id}" aria-label="Delete account" title="Delete account">${icon('trash')}</button>`:''}</div>`).join('') || '<div class="empty">Add your first '+currency.value+' account to start tracking balances.</div>';
- const deleted=state.directory.filter(a=>a.deleted&&a.currency===currency.value);
- $('#deleted').innerHTML=accounts&&deleted.length?`<details><summary>Deleted accounts (${deleted.length})</summary>${deleted.map(a=>`<div class="account">${escapeText(a.name)}<button data-reopen="${a.id}">Reopen</button></div>`).join('')}</details>`:'';
+ renderAccounts(accounts);
+ if(home) renderMovements();
  $('#transactions h2').textContent=home?'Recent transactions':'All transactions';
  $('#filters').hidden=home;
  if(!home) filterTools();
@@ -130,7 +172,7 @@ function renderRows(home=false){
  $('#rows').innerHTML=entries.length?`<table><thead><tr><th>Description</th><th>Category</th><th>Account</th><th>Date</th><th class="amount">Amount</th><th></th></tr></thead><tbody>${
  entries.map(t=>`<tr>
  <td><div class="description"><i class="${t.kind}" title="${t.kind}">${icon(t.kind)}</i><div>${home?'':`<input type="checkbox" class="pick" value="${t.id}" aria-label="Select transaction">`}${escapeText(t.description)}${meta(t)}${t.other?'<br><small>'+movement(t)+'</small>':''}</div></div></td>
- <td>${t.parts.map(p=>categories.get(p.category)+(t.parts.length>1?' '+money(p.minor):'')).join('<br>')||({adjustment:'Adjustment',exchange:'Exchange',transfer:'Transfer'})[t.kind]}</td><td>${escapeText(findAccount(t.account).name)}</td><td>${t.day}</td>
+ <td>${t.parts.map(p=>categories.get(p.category)+(t.parts.length>1?' '+money(p.minor):'')).join('<br>')||({adjustment:'Adjustment',exchange:'Exchange',transfer:'Transfer'})[t.kind]}</td><td>${accountName(findAccount(t.account))}</td><td>${t.day}</td>
  <td class="amount ${t.kind}">${t.kind==='transfer'?'↔ '+money(-BigInt(t.minor)):(BigInt(t.minor)>0n?'+':'')+money(t.minor)}</td>
  <td><div class="actions"><button class="plain" data-copy="${t.id}">Copy</button><button class="plain" data-edit="${t.id}">Edit</button><button class="plain" data-id="${t.id}" aria-label="Remove transaction" title="Remove transaction">${icon('trash')}</button></div></td></tr>`).join('')
  }</tbody></table>`:'<div class="empty">No transactions in this period. Add a record or change the date range.</div>';
@@ -311,10 +353,19 @@ $('#rows').onclick=e=>{
  }
  openForm(b.dataset.edit?'edit':'void',t);
 };
-$('#accounts').addEventListener('click',e=>{
+$('#accounts').addEventListener('click',async e=>{
  const b=e.target.closest('button');
  if(b?.dataset.delete) openForm('delete_account',findAccount(b.dataset.delete));
  if(b?.dataset.reopen) openForm('reopen',findAccount(b.dataset.reopen));
+ if(b?.dataset.history){
+   period.value='';
+   page='Transactions';
+   await load();
+   if(page==='Transactions'&&!$('#content').hidden){
+     $('#accountFilter').value=b.dataset.history;
+     renderRows();
+   }
+ }
 });
 $('#extra').onclick=e=>{
  const b=e.target.closest('button');

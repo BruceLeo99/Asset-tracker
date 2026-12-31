@@ -3,6 +3,34 @@ from datetime import date
 from decimal import Decimal
 
 
+def movements(entries):
+    """Summarize the selected currency without netting opposite directions."""
+    transfers, outgoing, incoming = {}, {}, {}
+    for row in entries:
+        if row["kind"] not in ("transfer", "exchange"):
+            continue
+        amount = int(row["minor"])
+        if row["kind"] == "transfer":
+            # The ledger snapshot emits only the source leg of an internal move.
+            pair = (row["account"], row["other"])
+            transfers[pair] = transfers.get(pair, 0) + abs(amount)
+        else:
+            bucket = outgoing if amount < 0 else incoming
+            code = row["other_code"]
+            local, foreign = bucket.get(code, (0, 0))
+            bucket[code] = local + abs(amount), foreign + abs(int(row["counterpart"]))
+
+    def exchange_group(bucket):
+        return dict(total=str(sum(local for local, _ in bucket.values())),
+                    rows=[dict(code=code, local=str(local), foreign=str(foreign))
+                          for code, (local, foreign) in sorted(bucket.items())])
+
+    return dict(transfers=dict(total=str(sum(transfers.values())),
+                               rows=[dict(source=a, target=b, amount=str(n))
+                                     for (a, b), n in transfers.items()]),
+                outgoing=exchange_group(outgoing), incoming=exchange_group(incoming))
+
+
 def monthly(entries, opening, closing, start, end):
     first = date.fromisoformat(start or (entries[0]["day"] if entries else end))
     last = date.fromisoformat(end)

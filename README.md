@@ -44,7 +44,8 @@ See the [beta guide](docs/beta.md) for detailed behavior and limits.
 - Enter income and spending as positive amounts. Adjustments use signed changes. A blank adjustment description becomes **Balance Adjustment**.
 - Under **Add transaction**, choose Transfer for same-currency accounts or Currency exchange for different currencies. Create both accounts first. Enter positive source and received amounts for exchange. The rate is calculated automatically.
 - **Edit** saves a revision. Removing or editing a movement affects both accounts. Earlier revisions remain in the audit history. Reload stale tabs before saving.
-- **Accounts** lets you delete a zero-balance account and reopen it later. History stays intact. A deleted name remains reserved within the currency. Reopen before editing its history.
+- **Accounts → Delete** requires a zero current balance and no open plans. If a date filter shows a different balance, the Accounts page also shows the current amount. Under **Deleted accounts**, choose **View history** for all transactions or **Reopen** to use the account again. A deleted name remains reserved. No transaction history is removed.
+- **Dashboard → Transfers and exchanges** shows the amount moved between accounts and the amounts converted from and to the selected currency during the selected period. Scroll each breakdown to see account pairs or conversion totals by currency. Toggle the panel under **Settings**.
 - **Analytics** groups spending by category and income by source. It compares each filtered period with the immediately preceding equal number of days. All time has no comparison. Monthly cash flow counts only the selected days in each active month. Transfers, exchanges and adjustments are excluded. The dashboard shows income and spending alongside balance history.
 
 ## Backup and recovery
@@ -59,7 +60,7 @@ If the live file is unreadable, stop the server. Preserve the damaged file separ
 
 ## Verification
 
-Run `python -B -m unittest discover -s tests -v` on Windows or `/usr/bin/python3 -B -m unittest discover -s tests -v` on Ubuntu. All 30 tests run on Linux, with four Linux-specific tests skipped on Windows. The optional `browser_check.py` uses installed Chrome or Chromium and a disposable encrypted demo and profile. Windows Chrome and both Ubuntu HTTP server modes passed. Full accessibility and responsive visual testing remain open.
+Run `python -B -m unittest discover -s tests -v` on Windows or `/usr/bin/python3 -B -m unittest discover -s tests -v` on Ubuntu. All 33 tests run on Linux, with four Linux-specific tests skipped on Windows. The optional `browser_check.py` uses installed Chrome or Chromium and a disposable encrypted demo and profile. Windows Chrome and both Ubuntu HTTP server modes passed. Full accessibility and responsive visual testing remain open.
 
 See [architecture and financial rules](docs/architecture.md), [base schema](schema.sql), [Phase 2 migration](migration.sql) and [milestones](docs/roadmap.md). The original requirements below cover the full product.
 
