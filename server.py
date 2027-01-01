@@ -63,7 +63,7 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--demo", action="store_true")
-    parser.add_argument("--migrate-only", action="store_true", help="Upgrade and verify storage, then exit")
+    parser.add_argument("--migrate-only", action="store_true", help="Upgrade and verify all currencies, then exit")
     args = parser.parse_args()
     if not all(hasattr(sqlite3.Connection, method) for method in ("serialize", "deserialize")) or sqlite3.sqlite_version_info < (3,37):
         parser.error("Use Python 3.12+ with SQLite 3.37+ and sqlite3 serialization support.")
@@ -78,11 +78,11 @@ if __name__ == "__main__":
     with ThreadingHTTPServer(("127.0.0.1", port), Handler, bind_and_activate=not args.migrate_only) as server:
         try:
             server.store = Store(path, args.demo, key_dir=key_dir)
+            if args.migrate_only:
+                codes = server.store.verify_currencies()
+                print(f"Verified encrypted storage for {path.name} ({', '.join(codes)})")
+                raise SystemExit(0)
         except (RuntimeError, ValueError, OSError, sqlite3.Error) as exc:
             parser.error(str(exc))
-        if args.migrate_only:
-            server.store.read(currency="EUR")
-            print(f"Verified encrypted storage for {path.name}")
-            raise SystemExit(0)
         print(f"Open http://127.0.0.1:{server.server_port}/  ({path.name})", flush=True)
         server.serve_forever()

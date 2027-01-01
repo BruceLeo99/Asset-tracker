@@ -26,6 +26,16 @@ for(const el of document.querySelectorAll('[data-icon]')){
 }
 const escapeText = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const currency = $('#currency'), period = $('#period'), dialog = $('dialog'), form = $('form');
+// Empty required fields trigger browser validation before a request can reach the ledger.
+form.addEventListener('invalid',event=>{
+ const field=event.target;
+ if(field.matches('input[inputmode=decimal]')&&field.validity.valueMissing){
+   field.setCustomValidity(tr(amountError));
+ }
+},true);
+form.addEventListener('input',event=>{
+ if(event.target.matches('input[inputmode=decimal]')) event.target.setCustomValidity('');
+});
 let state, page = 'Dashboard', request = 0;
 const iso = d => [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 function startDay(){
@@ -52,7 +62,8 @@ async function api(url, data){
  if(bodyText&&new Blob([bodyText]).size>3000000) throw Error('Save large receipts in separate requests. The combined upload exceeds 3 MB.');
  const res = await fetch(url,data && {method:'POST',headers:{'Content-Type':'application/json'},body:bodyText});
  const body = await res.json();
- if(!res.ok) throw Error(body.error);
+ // Keep the row number in errors from a batch of transactions.
+ if(!res.ok) throw Error(body.error.replace(amountError,()=>tr(amountError)));
  return body;
 }
 const views=()=>[state,...state.others];

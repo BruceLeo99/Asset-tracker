@@ -171,6 +171,19 @@ class Store:
                 raise ValueError("Receipt unavailable.")
             return dict(name=row[0], content=base64.b64encode(row[1]).decode())
 
+    def verify_currencies(self):
+        """Exercise the normal ledger calculations for every registered currency."""
+        with self.lock, self.open(self.unlock(self.path.read_bytes())) as db:
+            codes = [row[0] for row in db.execute("SELECT code FROM currencies ORDER BY code")]
+            if not codes:
+                raise ValueError("No registered currencies to verify.")
+            for code in codes:
+                try:
+                    snapshot(db, code)
+                except ValueError as exc:
+                    raise ValueError(f"Verification failed for {code}. {exc}") from exc
+            return codes
+
     def read(self, currency, compare="", **params):
         with self.lock, self.open(self.unlock(self.path.read_bytes())) as db:
             # Use one ledger version and one date boundary for the entire selection.

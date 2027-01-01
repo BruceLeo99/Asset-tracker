@@ -2,7 +2,9 @@
 // Keep database values, typed text and form option values independent of UI text.
 const languageCodes=['en','zh','fr','it','es','ru','hi','hu','pl','nl','de'];
 const nativeNames=['English','简体中文','Français','Italiano','Español','Русский','हिन्दी','Magyar','Polski','Nederlands','Deutsch'];
+const amountError='Amount cannot be empty. Enter up to 12 digits and up to four decimals.';
 const translations=new Map(`Dashboard|仪表盘|Tableau de bord|Panoramica|Panel|Обзор|डैशबोर्ड|Áttekintés|Pulpit|Overzicht|Übersicht
+${amountError}|金额不能为空。请输入整数部分最多 12 位、小数部分最多 4 位的金额。|Le montant est obligatoire. Saisissez jusqu’à 12 chiffres avant la virgule et jusqu’à 4 décimales.|L’importo non può essere vuoto. Inserisci fino a 12 cifre intere e fino a 4 decimali.|El importe no puede estar vacío. Introduce hasta 12 dígitos enteros y hasta 4 decimales.|Сумма не может быть пустой. Введите до 12 цифр в целой части и до 4 в дробной.|राशि खाली नहीं हो सकती। दशमलव से पहले अधिकतम 12 अंक और उसके बाद अधिकतम 4 अंक दर्ज करें।|Az összeg nem maradhat üresen. Legfeljebb 12 egész számjegyet és 4 tizedesjegyet adjon meg.|Kwota nie może być pusta. Wpisz maksymalnie 12 cyfr przed przecinkiem i 4 po przecinku.|Het bedrag mag niet leeg zijn. Voer maximaal 12 cijfers voor de komma en 4 decimalen in.|Der Betrag darf nicht leer sein. Geben Sie bis zu 12 Vorkommastellen und bis zu 4 Nachkommastellen ein.
 Currencies|货币|Devises|Valute|Monedas|Валюты|मुद्राएँ|Pénznemek|Waluty|Valuta’s|Währungen
 Active currency|当前货币|Devise active|Valuta attiva|Moneda activa|Активная валюта|सक्रिय मुद्रा|Aktív pénznem|Aktywna waluta|Actieve valuta|Aktive Währung
 Only|仅此货币|Uniquement|Solo|Solo|Только|केवल|Csak|Tylko|Alleen|Nur

@@ -45,6 +45,7 @@ See the [beta guide](docs/beta.md) for detailed behavior and limits. Read [From 
 - On **Transactions**, check any combination of types, accounts and categories. A row must match at least one choice in each menu you use. Choose **All types**, **All accounts** or **All categories** to clear that menu.
 - Select a currency, or use **+** beside the selector to register a unique three-letter code with 0–4 decimal places. Confirm the scale before saving. Currency definitions are permanent. EUR and USD can each have an independent Savings account. Each new account records **Account opening**, even if the amount is blank or zero.
 - Enter income and spending as positive amounts. Adjustments use signed changes. A blank adjustment description becomes **Balance Adjustment**.
+- Use a dot or comma for decimals. For example, `1234.50` and `1234,50` mean the same amount. Omit thousands separators. You can enter up to 12 whole digits and as many fractional digits as the currency permits, up to four. The empty or malformed amount message follows the selected language.
 - Under **Add transaction**, choose Transfer for same-currency accounts or Currency exchange for different currencies. Create both accounts first. Enter positive source and received amounts for exchange. The rate is calculated automatically.
 - **Edit** saves a revision. Removing or editing a movement affects both accounts. Earlier revisions remain in the audit history. Reload stale tabs before saving.
 - **Accounts → Delete** requires a zero current balance and no open plans. If a date filter shows a different balance, the Accounts page also shows the current amount. Under **Deleted accounts**, choose **View history** for all transactions or **Reopen** to use the account again. A deleted name remains reserved. No transaction history is removed.
@@ -55,7 +56,7 @@ See the [beta guide](docs/beta.md) for detailed behavior and limits. Read [From 
 
 Windows DPAPI protects the database and backups for the current Windows profile. Keep access to that profile and machine. Ubuntu uses AES-256-GCM and the matching Linux key described above. There is no app password. Other processes running as you or clients accessing the running local server may read your data. Use a trusted desktop.
 
-On first launch, older files are upgraded automatically after a verified encrypted migration backup. To upgrade without starting the app, use `python server.py --migrate-only` or add `--demo`. Stop older versions first. Never open these encrypted files in a raw SQLite editor.
+On first launch, older files are upgraded automatically after a verified encrypted migration backup. Stop the app before running `python server.py --migrate-only` for personal data or `python server.py --demo --migrate-only` for demo data. The command applies any pending upgrades, checks every currency registered in that ledger, prints the verified codes and exits without serving the app. Never open these encrypted files in a raw SQLite editor.
 
 The first successful change of each local day saves the previous ledger. Use **Backups → Back up now** for a dated snapshot including today's changes. The Backups page covers every currency in the open ledger. Select **Restore** to replace the entire ledger after validation. A before-restore snapshot preserves the state you are leaving. Restore that snapshot to roll back. Backups accumulate under `backups/personal/` or `backups/demo/` inside the platform's ledger directory. No automatic pruning or off-device copy is performed.
 
@@ -63,7 +64,7 @@ If the live file is unreadable, stop the server. Preserve the damaged file separ
 
 ## Verification
 
-Run `python -B -m unittest discover -s tests -v` on Windows or `/usr/bin/python3 -B -m unittest discover -s tests -v` on Ubuntu. All 40 tests run on Linux, with four Linux-specific tests skipped on Windows. The optional `browser_check.py` uses installed Chrome or Chromium and a disposable encrypted demo and profile. Full accessibility and responsive visual testing remain open.
+Run `python -B -m unittest discover -s tests -v` on Windows or `/usr/bin/python3 -B -m unittest discover -s tests -v` on Ubuntu. All 44 tests run on Linux, with four Linux-specific tests skipped on Windows. The optional `browser_check.py` uses installed Chrome or Chromium and a disposable encrypted demo and profile. Full accessibility and responsive visual testing remain open.
 
 See [architecture and financial rules](docs/architecture.md), [base schema](schema.sql), [Phase 2 migration](migration.sql) and [milestones](docs/roadmap.md). The original requirements below cover the full product.
 

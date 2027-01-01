@@ -53,9 +53,16 @@ class LinuxStorage(unittest.TestCase):
 
     def test_server_paths_and_restart(self):
         with patch.dict(os.environ, HOME=str(self.home)):
-            for _ in range(2):
+            for attempt in range(2):
                 result = subprocess.run([sys.executable, "-B", ROOT / "server.py", "--demo",
                                          "--migrate-only"], capture_output=True, text=True, timeout=20)
                 self.assertEqual(result.returncode, 0, result.stderr)
+                if attempt == 0:
+                    self.assertIn("demo.sqlite (CNY, EUR, USD)", result.stdout)
+                    store = Store(self.home / ".local/share/asset-tracker/demo.sqlite",
+                                  True, key_dir=self.home / ".config/asset-tracker")
+                    store.write("currency","EUR",store.version,code="JPY",decimals=0)
+                else:
+                    self.assertIn("demo.sqlite (CNY, EUR, JPY, USD)", result.stdout)
         self.assertTrue((self.home / ".config/asset-tracker/demo.key").is_file())
         self.assertTrue((self.home / ".local/share/asset-tracker/demo.sqlite").is_file())

@@ -39,6 +39,12 @@ sequenceDiagram
 4. The server waits for requests. The browser asks for [index.html](../web/index.html). Its stylesheet and deferred scripts trigger additional requests. The explicit FILES list in server.py prevents the web server from serving arbitrary project files.
 5. The last deferred script, [app.js](../web/app.js), calls `boot()`, then `load()`. It requests JSON for the selected currencies and dates. For example, `currency=EUR&compare=USD,JPY` asks for EUR first, then USD and JPY. `Handler.handle_app` checks the request and hands it to `Store.read`. The Store decrypts the saved bytes once, loads them into SQLite and calls `ledger.snapshot` for each currency. The browser receives one data object. Its `views()` helper gives `render()` the separate currency sections to draw.
 
+### Follow the migration command
+
+With `--migrate-only`, the code takes a different path after constructing the Store. The schema version belongs to the whole database. [database.py](../database.py) applies each pending migration once. Then [server.py](../server.py) calls `Store.verify_currencies()` in [storage.py](../storage.py). The method opens the saved ledger and queries `SELECT code FROM currencies ORDER BY code`. Reading the currency table also finds currencies with no accounts yet.
+
+For each code, the method calls [ledger.snapshot](../ledger.py) to calculate balances and reconcile the reports. For example, adding JPY to the default currencies makes the success message list `CNY, EUR, JPY, USD`. A failed calculation prevents the success message. Verification reads the saved data. An upgrade, if needed, has already run at this point.
+
 ## 2. Read the files by responsibility
 
 | File | What to look for |
@@ -87,6 +93,12 @@ Imagine two EUR accounts, A and B. Transfer €1,000 from A to B. The browser se
 - The HTTP response reports success. The browser calls `load` again to show authoritative balances.
 
 A **financial transaction** is one item in your history. A **SQLite transaction** is a group of database changes that succeed or fail together. A batch of five expenses creates five financial transactions inside one SQLite transaction. You can edit one afterward. Undo reverses the most recent saved batch.
+
+### Trace an amount from the form to SQLite
+
+Try following `12,5` for a EUR payment. The form sends a string. In [ledger.py](../ledger.py), `amount()` uses `re.fullmatch` to validate the entire string. The pattern `[.,]` accepts either separator. The function replaces a comma with a dot, splits the string into `12` and `5`, then pads the fraction to `50` for EUR. The result is `12 × 100 + 50 = 1250` cents. The same calculation works for `12.5`. Entering `1,234.56` fails validation because there are two separators.
+
+Two paths can display the amount message. The browser can block a missing required value before the form sends anything. [app.js](../web/app.js) handles that validation event and clears the custom error when the user types. If the server rejects an amount, the same script translates the error in the HTTP response, keeping any batch row number. Both paths use [languages.js](../web/languages.js) and the language chosen in the header. An optional blank opening balance still becomes zero.
 
 ## 4. Understand SQLite through the transfer
 

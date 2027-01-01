@@ -8,9 +8,9 @@ from datetime import date, timedelta
 
 
 def amount(value, signed=False, scale=2):
-    if not isinstance(value, str) or not re.fullmatch(r"[+-]?[0-9]{1,12}(?:\.[0-9]{1,4})?", value):
-        raise ValueError("Enter up to 12 digits and up to four decimals, using a dot.")
-    whole, _, fraction = value.lstrip("+-").partition(".")
+    if not isinstance(value, str) or not re.fullmatch(r"[+-]?[0-9]{1,12}(?:[.,][0-9]{1,4})?", value):
+        raise ValueError("Amount cannot be empty. Enter up to 12 digits and up to four decimals.")
+    whole, _, fraction = value.lstrip("+-").replace(",", ".").partition(".")
     if len(fraction) > scale:
         raise ValueError(f"This currency allows {scale} decimal places.")
     minor = int(whole) * 10**scale + int(fraction.ljust(scale, "0") or "0")

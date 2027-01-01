@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from database import ROOT, connect
+from ledger import snapshot
 from storage import Store
 
 
@@ -109,7 +110,7 @@ class PhaseTwo(unittest.TestCase):
             self.write("account",code,name="Cash",opening="0",when="2024-01-01")
         with self.assertRaises(ValueError):
             self.move("exchange",4,received="12.1")
-        self.move("exchange",5,received="31.125")
+        self.move("exchange",5,received="31,125")
         self.assertEqual(self.state("KWD")["total"],"31125")
         self.assertEqual(self.state()["entries"][0]["rate"],"0.311250")
 
@@ -154,6 +155,28 @@ class PhaseTwo(unittest.TestCase):
             self.move()
         self.assertEqual(self.path.read_bytes(),before)
 
+    def test_verify_every_currency_without_writing(self):
+        self.store.write("currency","EUR",self.store.version,code="KWD",decimals=3)
+        self.write("account","KWD",name="Cash",opening="12,345",when="2024-01-01")
+        before = self.path.read_bytes()
+        backups = self.store.backups()
+        expected = ["CNY", "EUR", "KWD", "USD"]
+        with patch("storage.snapshot", wraps=snapshot) as read:
+            self.assertEqual(self.store.verify_currencies(), expected)
+            self.assertEqual([call.args[1] for call in read.call_args_list], expected)
+        self.assertEqual(self.state("KWD")["total"], "12345")
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(self.store.backups(), backups)
+
+    def test_verification_reports_non_euro_failure(self):
+        def verify(db, code):
+            if code == "USD":
+                raise ValueError("Invalid report.")
+            return snapshot(db, code)
+
+        with patch("storage.snapshot", side_effect=verify), self.assertRaisesRegex(ValueError, "USD"):
+            self.store.verify_currencies()
+
     def test_phase_one_migration(self):
         path = self.path.with_name("old.sqlite")
         with closing(connect(path)) as db:
@@ -161,9 +184,14 @@ class PhaseTwo(unittest.TestCase):
                 INSERT INTO accounts VALUES(1,'Cash','EUR');
                 INSERT INTO transactions VALUES(1,'2024-01-01','adjustment','Start',NULL,0);
                 INSERT INTO postings VALUES(1,1,123);
+                INSERT INTO accounts VALUES(2,'Travel','USD');
+                INSERT INTO transactions VALUES(2,'2024-01-01','adjustment','Start',NULL,0);
+                INSERT INTO postings VALUES(2,2,456);
             """)
         old = path.read_bytes()
         store = Store(path)
+        self.assertEqual(store.verify_currencies(), ["CNY", "EUR", "USD"])
+        self.assertEqual(store.read(currency="USD")["total"],"456")
         self.assertEqual(store.read(currency="EUR")["total"],"123")
         self.assertEqual(store.unlock((store.folder/store.backups()[0]).read_bytes()),old)
         store.write("restore","EUR",store.version,name=store.backups()[0])

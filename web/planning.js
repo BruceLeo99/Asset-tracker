@@ -44,7 +44,7 @@ function planAction(button,view){
  }else if(action==='stop'){
    operation('End '+p.description,'stop',`<label>Last included date<input name="through" type="date" value="${today}" required></label>`,{key,currency:view.code});
  }else{
-   operation(p.description+' · '+due,'settle',`<label>Actual net amount<input name="value" value="${decimal(p.net,view.code)}" required></label>
+   operation(p.description+' · '+due,'settle',`<label>Actual net amount<input name="value" inputmode="decimal" value="${decimal(p.net,view.code)}" required></label>
    <label>Posting date<input type="date" name="when" value="${today}" max="${today}" required></label>`,{key,due,currency:view.code});
  }
 }

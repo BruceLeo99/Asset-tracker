@@ -16,6 +16,7 @@ class BrowserFixture(Handler):
             body += b"""
 async function exercise(){
     while(!state) await new Promise(resolve=>setTimeout(resolve,20));
+    const submit=()=>form.onsubmit({preventDefault(){}});
     for(const lang of [...languageCodes.slice(1),'en']){
       languagePicker.value=lang;
       languagePicker.onchange();
@@ -23,6 +24,28 @@ async function exercise(){
       if(!$('.list').textContent.includes('Savings')) throw Error('Account translated');
       $('#quick').click();
       if($('#addMore').textContent!==tr('Add more transactions')||form.elements.kind.value!=='expense') throw Error('Translated form');
+      const expected=tr(amountError);
+      if(!expected||(lang!=='en'&&expected===amountError)) throw Error('Missing amount translation '+lang);
+      const field=form.elements.value;
+      form.elements.description.value='Validation';
+      form.elements.category.selectedIndex=1;
+      if(field.checkValidity()||field.validationMessage!==expected) throw Error('Empty amount '+lang);
+      field.value='1,2.3';
+      field.dispatchEvent(new Event('input',{bubbles:true}));
+      if(!field.checkValidity()) throw Error('Stale validation '+lang);
+      await submit();
+      if(!dialog.open||$('form p').textContent!==expected) throw Error('Malformed amount '+lang);
+      if(lang==='de'){
+        field.value='10,75';
+        $('#addMore').click();
+        const next=document.querySelectorAll('.entryBox')[1].elements;
+        next.description.value='Invalid second row';
+        next.category.selectedIndex=1;
+        next.value.value='1.2,3';
+        await submit();
+        const message=$('form p').textContent;
+        if(!message.startsWith('#2 ')||!message.endsWith(expected)) throw Error('Translated batch error');
+      }
       $('#cancel').click();
     }
     $('#theme').click();
@@ -30,13 +53,12 @@ async function exercise(){
     await load();
     $('#quick').click();
     form.elements.namedItem('name').value='Test cash';
-    form.elements.opening.value='10';
-    const submit=()=>form.onsubmit({preventDefault(){}});
+    form.elements.opening.value='10,00';
     await submit();
     $('#quick').click();
     form.elements.description.value='Bus';
     form.elements.category.selectedIndex=1;
-    form.elements.value.value='2.55';
+    form.elements.value.value='2,55';
     await submit();
     if($('.total').textContent!=='$7.45') throw Error('Wrong balance');
     $('#rows [data-id]').click();
@@ -218,7 +240,7 @@ async function exercise(){
     const second=document.querySelectorAll('.entryBox')[1].elements;
     second.category.selectedIndex=1;
     second.description.value='Lunch';
-    second.value.value='3.50';
+    second.value.value='3,50';
     if(!form.reportValidity()||f.gross) throw Error('Batch fields');
     await submit();
     if(state.entries.length!==beforeBatch+2||state.entries[0].minor!=='-350'||state.entries[1].minor!=='-100') throw Error('Batch');
@@ -228,7 +250,7 @@ async function exercise(){
     $('[data-page="Income"]').click();
     $('[data-plan-action="new"]').click();
     f.description.value='Part time';
-    f.net.value='50';
+    f.net.value='50,00';
     f.frequency.value='monthly';
     await submit();
     $('[data-plan-action="settle"]').click();

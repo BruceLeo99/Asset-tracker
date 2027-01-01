@@ -29,9 +29,25 @@ class LedgerTests(unittest.TestCase):
 
     def test_exact_input(self):
         self.assertEqual(amount("999999999999.99"), 99999999999999)
-        for value in ["1.001", "0", "-2", "1e2", "inf", "1,23", 0.1, "1000000000000"]:
+        for value in ["1.001", "1,001", "0", "-2", "1e2", "inf", 0.1, "1000000000000"]:
             with self.assertRaises(ValueError):
                 amount(value)
+
+    def test_decimal_separators(self):
+        for separator in (".", ","):
+            self.assertEqual(amount("1" + separator + "23"), 123)
+            self.assertEqual(amount("-0" + separator + "5", signed=True), -50)
+            self.assertEqual(amount("999999999999" + separator + "9999", scale=4), 9999999999999999)
+            with self.assertRaisesRegex(ValueError, "0 decimal places"):
+                amount("1" + separator + "0", scale=0)
+
+    def test_empty_or_malformed_amount(self):
+        message = "Amount cannot be empty. Enter up to 12 digits and up to four decimals."
+        for value in ("", " ", None, "1,234.56", "1.234,56", "1,,2", "1.2.3", "1,",
+                      "1 000,00", "0,12345", "1234567890123,1"):
+            with self.subTest(value=value), self.assertRaises(ValueError) as error:
+                amount(value, scale=4)
+            self.assertEqual(str(error.exception), message)
 
     def test_period_and_carry(self):
         self.entry("income", "0.10", 1)
